@@ -1,36 +1,67 @@
+<img align="right" width="78" src="frontend/public/nobi/home-frames/frame-1.png" alt="Nobi, your space companion">
+
 # NestAI
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · **English**　　[Download ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) · [Run locally](#run-locally)
 
-NestAI is a personal space assistant that learns how you use your home. Show Nobi a corner, explain what you want to do there, and point out what you want to keep. Nobi suggests a few changes and remembers the ones you choose to keep using.
+**My roommate is asleep. I’d like to read a few more pages.**
 
-| Grow · Start with a photo | Next · Try a small change | Me · Review your memories |
+NestAI is a personal space assistant for people living in dorms, renting rooms or sharing workspaces. Show Nobi a photo, explain what you want to do there and tell it what has to stay. Compare a few options and pick one small change you can try today.
+
+| Original photo | Low · Storage | Standard · Lighting | Full · Shared space |
+| :---: | :---: | :---: | :---: |
+| ![Narrow aisle between two rows of loft beds](docs/dorm/original.jpg) | ![AI preview with belongings tucked under the beds](docs/dorm/low.jpg) | ![AI preview with warm light at each desk](docs/dorm/standard.jpg) | ![AI preview with plants and a rug in the shared aisle](docs/dorm/full.jpg) |
+
+The first image is a real dorm. The next three are **AI previews** of the same room. Follow the bed frames, the aisle and the window at the far end as you compare the options.
+
+**Try it offline.** [Download the ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip), extract it and open `docs/tour.html`. Drag the divider across the photo, switch budgets and see where each plan starts. No installation, account or API key required.
+
+## Temporary rooms are where life happens
+
+NestAI began with a campus observation. Someone assigns you a bed or a workstation. You clip on a lamp, hang a curtain or make room for a small object you love. Little by little, the place starts to feel like yours.
+
+The photo shows a narrow aisle between two rows of beds. **It can’t tell you who falls asleep early and who likes to read late.** That’s why Nobi asks.
+
+## From a photo to something you can try tonight
+
+| 01　Upload a photo | 02　Talk about daily life | 03　Generate a plan and preview |
 | :---: | :---: | :---: |
-| [![Grow with a photo upload prompt and community feed](docs/screenshots/grow-en.png)](docs/screenshots/grow-en.png) | [![Next shows two steps for making room to write and an Update progress button](docs/screenshots/next-en.png)](docs/screenshots/next-en.png) | [![Me shows River’s desk preferences, bedtime routine and a letter from Nobi](docs/screenshots/me-en.png)](docs/screenshots/me-en.png) |
+| ![A dorm photo ready for analysis](docs/dorm/upload-en.jpg) | ![Choosing to read before bed in the lifestyle chat](docs/dorm/chat-en.jpg) | ![A standard budget plan to keep light on the desk](docs/dorm/result-en.jpg) |
 
-*Screenshots from the local development build. The people, illustrations and letter are part of the built-in demo. Select an image to enlarge it.*
+*Current interface with local sample data. The conversation below illustrates the dorm scenario.*
 
-## One desk, one evening
+**Start with an ordinary day.** Add a photo in Grow. Leave the room as it is. The desk under the bed, belongings near the aisle and the distance to the next bed all offer clues.
 
-> “I’d like to write a few lines before bed, but I always have to clear my desk first. Can we leave the bear where it is?”
+**Talk through three questions.** Nobi asks about the routine you want before getting into constraints.
 
-1. **Start with the desk as it is.** River adds a photo in Grow. Nobi uses the photo to ask about their routine, what gets in the way and how much they want to spend.
-2. **Pick something to try tonight.** Of the three plans, River picks one that costs nothing. Slide the keyboard back, open the notebook and write a line. Does the wrist feel comfortable? The bear stays put.
-3. **Come back after trying it.** Opening a saved card in Next shows the full plan. River taps **Update progress** to note which step helped, what felt awkward or how far they got.
-4. **Choose what carries over.** In Me, River saves writing before bed as a general routine. Keeping the bear in sight belongs to this desk alone. That distinction matters when River asks about another room.
-
-## Features
-
-| Task | What you can do |
+| Nobi asks | Example answers |
 | --- | --- |
-| Explore a space | Answer questions based on a photo. Compare low, standard and full budget plans, then preview a change using the original image. |
-| Follow through | Save a plan to Next. Record progress and impressions, add a follow-up photo or ask Nobi for a letter. |
-| Manage memory and privacy | Review space history and letters in Me. Edit or delete notes, or pause their use. Photos start private. Only published posts appear in the community feed. |
-| Interact with Nobi | Tap Nobi for a reaction, use your device’s reduced motion setting and switch between English and Chinese. |
+| What would you like to do before bed? | Read for a while. |
+| What gets in the way? | My light shines straight across the aisle onto the opposite bed. |
+| What needs to stay as it is? | The beds have to stay put and the aisle has to stay clear. |
 
-## Try the demo
+**See how the answers shape the plan.** Storage would clear the aisle, but the light would still reach the other bed. Here, the standard plan’s task lighting and side panel address the reader’s concern. Plants and a rug can wait until everyone has a say.
 
-Use Node.js and pnpm 9. The built-in demo runs entirely in the development frontend. You can explore it without an email address, database or model key.
+> **A first step from Nobi**
+>
+> Angle your lamp down toward the page. Step into the aisle. Can you still see the bare bulb?
+
+**Come back after trying it.** Save a plan to Next. Open the card for the full steps and tap **Update progress** to say what worked. Add a photo, ask Nobi for a letter or save a note for this room, such as “Keep the light away from the opposite bed.”
+
+In **Me**, review, edit or delete memories, limit a preference to one space or pause memory altogether. Photos start private. Only posts you publish appear in the community feed.
+
+<details>
+<summary>Case study and demo credits</summary>
+
+The photo and three previews come from pages 32–33 of NestAI’s 2026 midterm design review. The screenshots show the current interface with local sample data. The reading scenario, answers and advice were written to illustrate the flow. The previews show design possibilities. Only a follow-up with the residents can establish what changed in practice.
+
+</details>
+
+## Run locally
+
+### Try Next and Me first
+
+Use Node.js and pnpm 9. These commands clone the project and start the frontend. If you extracted the ZIP, run just the last two commands from the project root. The built-in desk demo needs no email, database or model key.
 
 ```bash
 git clone https://github.com/Vendow-ZQ/NestAI.git

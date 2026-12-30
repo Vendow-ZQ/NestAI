@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NestAI · 栖巢</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #faf8f1;
+      color: #253d34;
+      margin: 0;
+      font:
+        16px/1.65 system-ui,
+        sans-serif;
+    }
+    header,
+    main {
+      width: min(100% - 40px, 1040px);
+      margin: auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid #deded2;
+    }
+    strong {
+      font-size: 22px;
+      letter-spacing: -1px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      gap: 6%;
+      padding: 36px 0;
+    }
+    button {
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      color: inherit;
+      border: 1px solid #cbd4ca;
+      border-radius: 30px;
+      background: transparent;
+      padding: 9px 16px;
+    }
+    button:hover {
+      background: #e9eee6;
+    }
+    button[aria-pressed='true'] {
+      background: #29594c;
+      color: white;
+      border-color: #29594c;
+    }
+    h1 {
+      text-wrap: balance;
+      font:
+        600 clamp(28px, 3.7vw, 46px)/1.28 Georgia,
+        'Songti SC',
+        serif;
+      margin: 12px 0 20px;
+      letter-spacing: -0.025em;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 24px 0 6px;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    small {
+      color: #586b60;
+      font-size: 14px;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    figure {
+      margin: 0;
+      position: relative;
+      isolation: isolate;
+      aspect-ratio: 1024/1360;
+      overflow: hidden;
+      border-radius: 22px;
+      background: #deded2;
+      --split: 45%;
+    }
+    figure img {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #before {
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    figure:focus-within {
+      outline: 3px solid #cb8b2e;
+      outline-offset: 4px;
+    }
+    i {
+      position: absolute;
+      left: var(--split);
+      top: 0;
+      bottom: 0;
+      border-left: 2px solid white;
+    }
+    i:after {
+      content: '↔';
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: white;
+      font: 24px/42px system-ui;
+      width: 42px;
+      text-align: center;
+      box-shadow: 0 1px 12px #0003;
+    }
+    figcaption {
+      position: absolute;
+      inset: 16px 16px auto;
+      display: flex;
+      justify-content: space-between;
+    }
+    span {
+      background: #fffef4ed;
+      border-radius: 30px;
+      padding: 4px 12px;
+      font-size: 13px;
+    }
+    aside {
+      border-left: 3px solid #f2cc6b;
+      padding: 4px 16px;
+      margin: 20px 0;
+    }
+    aside img {
+      float: right;
+      margin-left: 12px;
+      width: 54px;
+    }
+    @media (max-width: 760px) {
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 20px 0;
+      }
+      figure {
+        width: min(100%, 420px);
+      }
+      section {
+        width: 100%;
+      }
+      button {
+        padding: 8px 12px;
+      }
+      header {
+        padding: 12px 0;
+      }
+      h2 {
+        margin-top: 12px;
+      }
+    }
+  </style>
+  <header><strong>NestAI</strong><button id="language">English</button></header>
+  <main>
+    <section>
+      <small id="tag"></small>
+      <h1 id="title"></h1>
+      <p id="story"></p>
+      <nav>
+        <button data-key="low"></button><button data-key="standard"></button
+        ><button data-key="full"></button>
+      </nav>
+      <div aria-live="polite">
+        <h2 id="idea"></h2>
+        <p id="detail"></p>
+      </div>
+      <aside>
+        <img src="../frontend/public/nobi/home-frames/frame-1.png" alt="Nobi" /><b id="first"></b>
+        <div id="step"></div>
+      </aside>
+      <small id="hint"></small>
+    </section>
+    <figure>
+      <img id="after" src="dorm/standard.jpg" alt="" />
+      <img id="before" src="dorm/original.jpg" alt="" />
+      <figcaption><span id="left"></span><span id="right"></span></figcaption>
+      <i aria-hidden="true"></i>
+      <input type="range" min="0" max="100" value="45" />
+    </figure>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id)
+    const slider = document.querySelector('input')
+    let english = navigator.language.startsWith('en')
+    let level = 'standard'
+    const copy = {
+      zh: {
+        tag: '共享宿舍　/　离线案例',
+        title: '室友睡了，我还想读几页。',
+        story: '两排床，一条共用的过道。书桌就在床下，灯一开，光容易落到对面。床架不能动，还能怎么改？',
+        low: [
+          '低预算',
+          '先腾出桌面',
+          '把过道边的杂物收到书架下层，给书和台灯留出一块地方。',
+          '拿走桌边一件今晚用不到的东西，摊开书试试。',
+        ],
+        standard: [
+          '标准预算',
+          '把光留在自己的桌上',
+          '用一盏能调角度的灯照亮书页。朝向邻床的一侧可以加一块小挡板。',
+          '先把现有的灯头朝下转一点，从过道看一眼，还看得见刺眼的灯泡吗？',
+        ],
+        full: [
+          '预算充足',
+          '让大家一起决定公共空间',
+          '保留局部照明和遮挡。和室友商量哪里适合放绿植、铺地毯，给过道留足净宽。',
+          '先问问室友，公共区域里最想保留什么？',
+        ],
+        first: 'Nobi 的第一步',
+        hint: '拖动白线或用方向键对比。右侧为旧版案例的 AI 预览。所有内容均在本地读取。',
+        left: '原照片',
+        right: 'AI 预览',
+        range: '原照片显示比例',
+      },
+      en: {
+        tag: 'SHARED DORM　/　OFFLINE CASE',
+        title: 'My roommate is asleep. I’d like to read a few more pages.',
+        story:
+          'Two rows of loft beds share a narrow aisle. Light from one desk reaches the opposite bed. What can change if the beds have to stay?',
+        low: [
+          'Low budget',
+          'Make space for a book',
+          'Move loose items out of the aisle and onto a lower shelf. Leave room for the book and lamp.',
+          'Put away one thing you won’t use tonight. Does the book open flat?',
+        ],
+        standard: [
+          'Standard',
+          'Keep the light on your desk',
+          'Aim an adjustable lamp at the page. A small side panel can shield the opposite bed.',
+          'Angle your lamp down. From the aisle, can you still see the bare bulb?',
+        ],
+        full: [
+          'Full budget',
+          'Decide together',
+          'Keep the task lights and screens. Discuss plants and a rug with your roommates while keeping the aisle clear.',
+          'Ask your roommates what they would like to keep in the shared area.',
+        ],
+        first: 'A first step from Nobi',
+        hint: 'Drag the line or use the arrow keys. The right side shows an AI preview from an earlier case study. All files stay local.',
+        left: 'Original',
+        right: 'AI preview',
+        range: 'Percentage of original photo visible',
+      },
+    }
+    function render() {
+      document.documentElement.lang = english ? 'en' : 'zh-CN'
+      el('language').textContent = english ? '中文' : 'English'
+      const c = english ? copy.en : copy.zh
+      for (const k of ['tag', 'title', 'story', 'first', 'hint', 'left', 'right'])
+        el(k).textContent = c[k]
+      document.querySelectorAll('[data-key]').forEach((b) => {
+        b.textContent = c[b.dataset.key][0]
+        b.setAttribute('aria-pressed', b.dataset.key === level)
+      })
+      const [, idea, detail, step] = c[level]
+      el('idea').textContent = idea
+      el('detail').textContent = detail
+      el('step').textContent = step
+      el('after').src = 'dorm/' + level + '.jpg'
+      el('after').alt = c.right + ' · ' + idea
+      el('before').alt = c.left + ' · ' + c.tag
+      slider.setAttribute('aria-label', c.range)
+    }
+    el('language').onclick = () => {
+      english = !english
+      render()
+    }
+    document.querySelectorAll('[data-key]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          level = b.dataset.key
+          render()
+        }),
+    )
+    slider.oninput = () => slider.parentElement.style.setProperty('--split', slider.value + '%')
+    render()
+  </script>
+</html>
