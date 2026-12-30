@@ -1,5 +1,6 @@
 {
   "framework": "vite",
+  "ignoreCommand": "git log -1 --format=%s | grep -Fq '[skip deploy]'",
   "installCommand": "npx pnpm@9.0.0 --dir frontend install --frozen-lockfile",
   "buildCommand": "npx pnpm@9.0.0 --dir frontend build",
   "outputDirectory": "frontend/dist",
