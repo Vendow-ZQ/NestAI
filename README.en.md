@@ -4,56 +4,54 @@
 
 [简体中文](README.md) · **English**　　[Download ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) · [Run locally](#run-locally)
 
-**My roommate is asleep. I’d like to read a few more pages.**
+**A quick sketch takes ten minutes of tidying.**
 
-NestAI is a personal space assistant for people living in dorms, renting rooms or sharing workspaces. Show Nobi a photo, explain what you want to do there and tell it what has to stay. Compare a few options and pick one small change you can try today.
+NestAI is a personal space assistant. Show Nobi a photo of your workstation, rental or a corner at home. Tell it how you use the space. Compare a few ways to make it work for you and start with one small change.
 
-| Original photo | Low · Storage | Standard · Lighting | Full · Shared space |
+| Studio desk · Original | Low · Organize parts | Standard · Sketching area | Full · New layout |
 | :---: | :---: | :---: | :---: |
-| ![Narrow aisle between two rows of loft beds](docs/dorm/original.jpg) | ![AI preview with belongings tucked under the beds](docs/dorm/low.jpg) | ![AI preview with warm light at each desk](docs/dorm/standard.jpg) | ![AI preview with plants and a rug in the shared aisle](docs/dorm/full.jpg) |
+| ![A studio workstation shared by a computer and a physical model](docs/workspace/original.jpg) | ![AI preview with loose parts put away](docs/workspace/low.jpg) | ![AI preview with a lamp and drawing area on the left](docs/workspace/standard.jpg) | ![AI preview with a side panel, plants and shelving](docs/workspace/full.jpg) |
 
-The first image is a real dorm. The next three are **AI previews** of the same room. Follow the bed frames, the aisle and the window at the far end as you compare the options.
+The first image is a real workstation. The next three are **AI previews** based on that photo. Which would you choose if you needed both your computer and your model within reach?
 
 **Try it offline.** [Download the ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip), extract it and open `docs/tour.html`. Drag the divider across the photo, switch budgets and see where each plan starts. No installation, account or API key required.
 
-## Temporary rooms are where life happens
+## One desk, three ways to work
 
-NestAI began with a campus observation. Someone assigns you a bed or a workstation. You clip on a lamp, hang a curtain or make room for a small object you love. Little by little, the place starts to feel like yours.
+At this campus studio desk, mornings are for revising drawings on screen. Afternoons are for cutting model parts. By evening, a new idea needs sketching, but each switch means packing up the previous task.
 
-The photo shows a narrow aisle between two rows of beds. **It can’t tell you who falls asleep early and who likes to read late.** That’s why Nobi asks.
+A photo shows the tools and parts crowding the keyboard. **Only you know that the model taking up all that room is the first thing you’ll reach for tomorrow.**
 
-## From a photo to something you can try tonight
+## From a photo to a plan
 
-| 01　Upload a photo | 02　Talk about daily life | 03　Generate a plan and preview |
+| 01　Upload the desk photo | 02　Talk about work habits | 03　Generate and preview a plan |
 | :---: | :---: | :---: |
-| ![A dorm photo ready for analysis](docs/dorm/upload-en.jpg) | ![Choosing to read before bed in the lifestyle chat](docs/dorm/chat-en.jpg) | ![A standard budget plan to keep light on the desk](docs/dorm/result-en.jpg) |
+| ![Workstation photo ready for analysis](docs/workspace/upload-en.jpg) | ![Choosing to sketch an idea in the lifestyle chat](docs/workspace/chat-en.jpg) | ![Standard plan with space for sketching](docs/workspace/result-en.jpg) |
 
-*Current interface with local sample data. The conversation below illustrates the dorm scenario.*
+*Current interface with local sample data. The conversation below illustrates the workstation scenario.*
 
-**Start with an ordinary day.** Add a photo in Grow. Leave the room as it is. The desk under the bed, belongings near the aisle and the distance to the next bed all offer clues.
-
-**Talk through three questions.** Nobi asks about the routine you want before getting into constraints.
+Add a photo in **Grow**. Leave the desk as it is. Nobi asks about your routine before getting into constraints.
 
 | Nobi asks | Example answers |
 | --- | --- |
-| What would you like to do before bed? | Read for a while. |
-| What gets in the way? | My light shines straight across the aisle onto the opposite bed. |
-| What needs to stay as it is? | The beds have to stay put and the aisle has to stay clear. |
+| What would you like to do at a moment’s notice? | Sketch an idea while it’s fresh. |
+| What gets in the way? | There are so many parts on the desk that I can’t put down a sheet of A4 paper. |
+| Any limits? | I use both screens and need the half-built model close by. |
 
-**See how the answers shape the plan.** Storage would clear the aisle, but the light would still reach the other bed. Here, the standard plan’s task lighting and side panel address the reader’s concern. Plants and a rug can wait until everyone has a say.
+**Why pick the middle option?** The low-budget plan clears loose parts. The standard plan adds a light and a drawing surface on the left while keeping both screens on the right. The full-budget preview opens up more space, but one screen disappears. For this person, the middle option fits best.
 
 > **A first step from Nobi**
 >
-> Angle your lamp down toward the page. Step into the aisle. Can you still see the bare bulb?
+> Slide the keyboard back a little. Put a sheet of paper on the left and sketch a few lines. Does your elbow bump the laptop?
 
-**Come back after trying it.** Save a plan to Next. Open the card for the full steps and tap **Update progress** to say what worked. Add a photo, ask Nobi for a letter or save a note for this room, such as “Keep the light away from the opposite bed.”
+**Come back after trying it.** Save a plan to Next and open its card for the full steps. Tap **Update progress** to say what worked. Add a photo, ask Nobi for a letter or save a preference for this desk, such as “Keep enough space on the left for a sheet of A4 paper.”
 
-In **Me**, review, edit or delete memories, limit a preference to one space or pause memory altogether. Photos start private. Only posts you publish appear in the community feed.
+In **Me**, review, edit or delete memories, limit a preference to this desk or pause memory altogether. Photos start private. Only posts you publish appear in the community feed.
 
 <details>
 <summary>Case study and demo credits</summary>
 
-The photo and three previews come from pages 32–33 of NestAI’s 2026 midterm design review. The screenshots show the current interface with local sample data. The reading scenario, answers and advice were written to illustrate the flow. The previews show design possibilities. Only a follow-up with the residents can establish what changed in practice.
+The photo and three previews come from pages 29–30 of NestAI’s 2026 midterm design review. The work routine, answers and advice illustrate the product flow. The previews show design possibilities. A follow-up with the user would establish what changed in practice.
 
 </details>
 

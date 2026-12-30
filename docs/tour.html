@@ -199,8 +199,8 @@
       <small id="hint"></small>
     </section>
     <figure>
-      <img id="after" src="dorm/standard.jpg" alt="" />
-      <img id="before" src="dorm/original.jpg" alt="" />
+      <img id="after" src="workspace/standard.jpg" alt="" />
+      <img id="before" src="workspace/original.jpg" alt="" />
       <figcaption><span id="left"></span><span id="right"></span></figcaption>
       <i aria-hidden="true"></i>
       <input type="range" min="0" max="100" value="45" />
@@ -213,26 +213,26 @@
     let level = 'standard'
     const copy = {
       zh: {
-        tag: '共享宿舍　/　离线案例',
-        title: '室友睡了，我还想读几页。',
-        story: '两排床，一条共用的过道。书桌就在床下，灯一开，光容易落到对面。床架不能动，还能怎么改？',
+        tag: '工作室工位　/　离线案例',
+        title: '想画张草图，先得收拾十分钟。',
+        story: '电脑和模型共用一张桌子。灵感来的时候，能不能不挪屏幕，也不用收起做到一半的模型，就摊开一张纸？',
         low: [
           '低预算',
-          '先腾出桌面',
-          '把过道边的杂物收到书架下层，给书和台灯留出一块地方。',
-          '拿走桌边一件今晚用不到的东西，摊开书试试。',
+          '给零件找个落脚点',
+          '把零散的模型材料放进浅盒，收到下层搁板。桌面留给正在做的那一件。',
+          '找一个空盒，把散件拢到一起。现在能放下一张 A4 纸吗？',
         ],
         standard: [
           '标准预算',
-          '把光留在自己的桌上',
-          '用一盏能调角度的灯照亮书页。朝向邻床的一侧可以加一块小挡板。',
-          '先把现有的灯头朝下转一点，从过道看一眼，还看得见刺眼的灯泡吗？',
+          '给草图留一块桌面',
+          '左侧放画板，配一盏小灯。右边保留键盘和显示器，抬头就能看参考图。',
+          '把键盘往里推一点，在左边铺张纸。画两笔，看看手肘会不会碰到电脑。',
         ],
         full: [
           '预算充足',
-          '让大家一起决定公共空间',
-          '保留局部照明和遮挡。和室友商量哪里适合放绿植、铺地毯，给过道留足净宽。',
-          '先问问室友，公共区域里最想保留什么？',
+          '把工位分成两边',
+          '用侧板隔开邻座，把材料移到上方。灯和绿植靠边放，桌面中央留给手头的工作。',
+          '先用一块现成的硬纸板试试隔断的位置。坐下来，看看它会不会挡光。',
         ],
         first: 'Nobi 的第一步',
         hint: '拖动白线或用方向键对比。右侧为旧版案例的 AI 预览。所有内容均在本地读取。',
@@ -241,27 +241,26 @@
         range: '原照片显示比例',
       },
       en: {
-        tag: 'SHARED DORM　/　OFFLINE CASE',
-        title: 'My roommate is asleep. I’d like to read a few more pages.',
-        story:
-          'Two rows of loft beds share a narrow aisle. Light from one desk reaches the opposite bed. What can change if the beds have to stay?',
+        tag: 'STUDIO DESK　/　OFFLINE CASE',
+        title: 'A quick sketch takes ten minutes of tidying.',
+        story: 'A laptop, a monitor and a half-built model share one desk. Can a sheet of paper fit without putting the project away?',
         low: [
           'Low budget',
-          'Make space for a book',
-          'Move loose items out of the aisle and onto a lower shelf. Leave room for the book and lamp.',
-          'Put away one thing you won’t use tonight. Does the book open flat?',
+          'Give loose parts a home',
+          'Group small parts in a shallow tray on the lower shelf. Keep the model you’re building on the desk.',
+          'Gather loose parts in a spare box. Does a sheet of A4 paper fit now?',
         ],
         standard: [
           'Standard',
-          'Keep the light on your desk',
-          'Aim an adjustable lamp at the page. A small side panel can shield the opposite bed.',
-          'Angle your lamp down. From the aisle, can you still see the bare bulb?',
+          'Make room for sketching',
+          'Put a drawing board and lamp on the left. Keep the keyboard and monitor on the right so you can glance up at a reference.',
+          'Slide the keyboard back and sketch on the left. Does your elbow bump the laptop?',
         ],
         full: [
           'Full budget',
-          'Decide together',
-          'Keep the task lights and screens. Discuss plants and a rug with your roommates while keeping the aisle clear.',
-          'Ask your roommates what they would like to keep in the shared area.',
+          'Divide the workstation',
+          'Add a side panel for privacy and move supplies overhead. Keep the lamp and plants at the edges so the middle stays open.',
+          'Try a piece of cardboard where the panel would go. Sit down and see if it blocks the light.',
         ],
         first: 'A first step from Nobi',
         hint: 'Drag the line or use the arrow keys. The right side shows an AI preview from an earlier case study. All files stay local.',
@@ -284,7 +283,7 @@
       el('idea').textContent = idea
       el('detail').textContent = detail
       el('step').textContent = step
-      el('after').src = 'dorm/' + level + '.jpg'
+      el('after').src = 'workspace/' + level + '.jpg'
       el('after').alt = c.right + ' · ' + idea
       el('before').alt = c.left + ' · ' + c.tag
       slider.setAttribute('aria-label', c.range)
