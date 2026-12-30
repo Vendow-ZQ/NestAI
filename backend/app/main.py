@@ -1,17 +1,15 @@
 """NestAI Backend - FastAPI application."""
 
 import datetime
-import mimetypes
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
-from fastapi.staticfiles import StaticFiles
 
+from app.api.jobs import router as jobs_router
+from app.api.media import router as media_router
 from app.api import memory_router, sessions_router, spaces_router, upload_router, users_router
-from app.core.config import get_settings, get_default_llm_config, load_llm_configs
+from app.core.config import get_settings
 from app.services.memory_service import init_db
 from app.services.storage_service import get_storage_service
 
@@ -24,7 +22,7 @@ async def lifespan(app: FastAPI):
 
     settings = get_settings()
     print(f"[OK] Environment: {settings.app_env}")
-    print(f"[OK] Database URL: {settings.database_url}")
+
     print(f"[OK] Storage backend: {'supabase' if get_storage_service().use_supabase else 'local'}")
 
     yield
@@ -55,17 +53,8 @@ def create_app() -> FastAPI:
     app.include_router(spaces_router)
     app.include_router(memory_router)
     app.include_router(users_router)
-
-    os.makedirs(settings.upload_dir, exist_ok=True)
-    storage = get_storage_service()
-    if storage.use_supabase:
-        @app.get("/uploads/{object_path:path}")
-        async def uploaded_file(object_path: str):
-            content, media_type = storage.read_bytes(f"/uploads/{object_path}")
-            media_type = media_type or mimetypes.guess_type(object_path)[0] or "application/octet-stream"
-            return Response(content=content, media_type=media_type)
-    else:
-        app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+    app.include_router(media_router)
+    app.include_router(jobs_router)
 
     @app.get("/")
     async def root():
@@ -78,24 +67,10 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health_check():
-        return {"status": "healthy", "timestamp": datetime.datetime.utcnow().isoformat()}
-
-    @app.get("/test-config")
-    async def test_config():
-        default = get_default_llm_config()
         return {
-            "cwd": os.getcwd(),
-            "openai_key_exists": "OPENAI_API_KEY" in os.environ,
-            "configs_loaded": list(load_llm_configs().keys()),
-            "default_config": (
-                {
-                    "name": default.name,
-                    "api_key_preview": default.api_key[:10] + "..." if default.api_key else "EMPTY",
-                    "type": default.type,
-                }
-                if default
-                else None
-            ),
+            "status": "healthy",
+            "timestamp": datetime.datetime.utcnow().isoformat(),
+            "preview": bool(settings.preview_namespace),
         }
 
     return app

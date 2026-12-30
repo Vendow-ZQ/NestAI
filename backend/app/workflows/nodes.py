@@ -4,6 +4,7 @@ from typing import Any, Dict
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.levels import DEFAULT_LEVEL, get_plan_for_level, level_label, normalize_level
+from app.core.config import get_settings
 from app.core.llm_manager import llm_manager
 from app.prompts import create_p002_prompt, create_p004_prompt
 from app.services.image_generation_service import get_image_generation_service
@@ -39,6 +40,9 @@ def plan_intervention_node(state: NestAIState) -> NestAIState:
             wall_modification=constraints.get("wall_modification", "未知"),
         )
 
+        language = "English" if constraints.get("language") == "en" else "中文"
+        messages[0].content += (f"\n面向用户的所有文字使用{language}。标题直接描述生活目标，勿用预算命名。"
+                                "用两句以内解释原因，不评价人格。第一步只给一个可尝试的小动作。")
         response = model.invoke(messages)
         raw_plan = extract_json_object(str(response.content))
         state["intervention_plan"] = normalize_intervention_plan(raw_plan, state)
@@ -47,6 +51,8 @@ def plan_intervention_node(state: NestAIState) -> NestAIState:
     except Exception as e:
         state["intervention_plan"] = normalize_intervention_plan(fallback_intervention_plan(state), state)
         state["stage"] = "intervention_planned"
+        for key in ("standard_budget", "low_budget", "sufficient_budget"):
+            state["intervention_plan"][key]["generic"] = True
         state["error"] = f"P002 fallback used: {e}"
 
     return state
@@ -114,6 +120,8 @@ def generate_images_node(state: NestAIState) -> NestAIState:
         tabs = state.get("image_tabs") or ["render1"]
         source_images = state.get("source_images") or []
 
+        if get_settings().is_pull_request and state.get("error"):
+            raise ValueError("Preview requires live image prompts")
         image_service = get_image_generation_service()
         generated = image_service.generate_from_original(
             session_id=state["session_id"],

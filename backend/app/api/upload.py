@@ -5,7 +5,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from app.core.auth import identity
+from app.services.memory_service import UploadedImage, get_db
+from fastapi import Depends, APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
@@ -17,7 +19,7 @@ settings = get_settings()
 
 @router.post("", include_in_schema=False)
 @router.post("/")
-async def upload_images(images: List[UploadFile] = File(...)):
+def upload_images(images: List[UploadFile] = File(...), uid: str = Depends(identity), db=Depends(get_db)):
     """Upload one or more images and return frontend-safe URLs."""
     try:
         storage = get_storage_service()
@@ -32,13 +34,15 @@ async def upload_images(images: List[UploadFile] = File(...)):
             if file_ext not in {".jpg", ".jpeg", ".png", ".gif", ".webp"}:
                 file_ext = ".jpg"
 
-            content = await image.read()
+            content = image.file.read(settings.max_upload_size + 1)
             if len(content) > settings.max_upload_size:
                 raise HTTPException(status_code=400, detail=f"File too large: {image.filename}")
 
             object_path = f"{today}/{uuid.uuid4().hex}{file_ext}"
+            db.add(UploadedImage(path=object_path, user_id=uid))
             urls.append(storage.save_bytes(object_path, content, image.content_type))
 
+        db.commit()
         return JSONResponse({"success": True, "data": {"urls": urls, "count": len(urls)}})
 
     except HTTPException:

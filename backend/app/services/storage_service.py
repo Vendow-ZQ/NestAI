@@ -111,6 +111,8 @@ class StorageService:
     def _supabase_object_endpoint(self, object_path: str) -> str:
         base = self.settings.supabase_url.rstrip("/")
         bucket = urllib.parse.quote(self.settings.supabase_storage_bucket.strip("/"), safe="")
+        if self.settings.preview_namespace:
+            object_path = f"{self.settings.preview_namespace}/{object_path}"
         encoded_path = "/".join(urllib.parse.quote(part, safe="") for part in object_path.split("/"))
         return f"{base}/storage/v1/object/{bucket}/{encoded_path}"
 

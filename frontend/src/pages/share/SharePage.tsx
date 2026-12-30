@@ -1,19 +1,23 @@
+import { SessionImage } from '@/components/SessionImage'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { BilingualTitle } from '@/components/BilingualTitle'
-import { apiUrl, normalizeLevel } from '@/lib/api'
+import { api, authFetch, apiUrl, normalizeLevel } from '@/lib/api'
 import { useErrorMessages } from '@/lib/error-messages'
 import { useI18n } from '@/lib/i18n'
-import { useShareStore } from '@/stores/share-store'
 
 export default function SharePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const errorMessages = useErrorMessages()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const setFeedback = useShareStore((s) => s.setFeedback)
+  const [progress, setProgress] = useState(() => {
+    const preset = searchParams.get('progress')
+    return preset === 'not_started' || preset === 'partial' ? preset : ''
+  })
+  const [savedImages, setSavedImages] = useState<string[]>([])
   const sessionId = searchParams.get('sessionId')
   const level = normalizeLevel(searchParams.get('level'))
 
@@ -28,6 +32,17 @@ export default function SharePage() {
       previewUrls.forEach((url) => URL.revokeObjectURL(url))
     }
   }, [previewUrls])
+
+  useEffect(() => {
+    if (!sessionId || !searchParams.has('restore')) return
+    api.getSession(sessionId).then(({ feedback }) => {
+      if (!feedback || feedback.selected_level !== level) return
+      setUserFeeling(feedback.user_feeling || '')
+      setProgress(current => current || String(feedback.progress || 'partial'))
+      setUnfinishedText(feedback.unfinished_steps?.join('、') || '')
+      setSavedImages(feedback.after_images || [])
+    }).catch(() => alert(errorMessages.letterFailed))
+  }, [sessionId, level, searchParams])
 
   const handleChooseImage = () => {
     fileInputRef.current?.click()
@@ -45,14 +60,14 @@ export default function SharePage() {
   }
 
   const uploadAfterImages = async () => {
-    if (files.length === 0) return []
+    if (files.length === 0) return savedImages
 
     const formData = new FormData()
     files.forEach((file) => {
       formData.append('images', file, file.name)
     })
 
-    const res = await fetch(apiUrl('/api/upload/'), {
+    const res = await authFetch(apiUrl('/api/upload/'), {
       method: 'POST',
       body: formData,
     })
@@ -66,29 +81,21 @@ export default function SharePage() {
   }
 
   const handleGenerate = async () => {
-    if (!sessionId) {
-      navigate('/generating?type=letter', { replace: true })
-      return
-    }
-
+    if (!sessionId || !progress || submitting) return
     setSubmitting(true)
     try {
       const afterImages = await uploadAfterImages()
+      setSavedImages(afterImages)
+      setFiles([])
       const unfinishedSteps = unfinishedText.trim() ? [unfinishedText.trim()] : []
-      const completionStatus = unfinishedSteps.length > 0
-        ? `部分做到，未完成：${unfinishedSteps[0]}`
-        : '已经做了一些改变'
-
-      setFeedback({
-        sessionId,
-        level,
-        afterImages,
-        userFeeling: userFeeling.trim() || '我做完后想记录一下这次空间变化。',
-        completionStatus,
-        unfinishedSteps,
+      const job = await api.submitFeedback(sessionId, {
+        selected_level: level,
+        after_images: afterImages,
+        user_feeling: userFeeling.trim(),
+        progress,
+        unfinished_steps: unfinishedSteps,
       })
-
-      navigate(`/generating?type=letter&sessionId=${sessionId}&level=${level}`, { replace: true })
+      navigate(`/generating?type=letter&sessionId=${sessionId}&level=${level}&jobId=${job.jobId}`, { replace: true })
     } catch (err) {
       console.error('提交变化失败:', err)
       alert(errorMessages.uploadFailed)
@@ -133,7 +140,9 @@ export default function SharePage() {
                 style={{ aspectRatio: '4 / 3' }}
                 onClick={handleChooseImage}
               >
-                {previewUrls.length > 0 ? (
+                {savedImages.length && !previewUrls.length ? (
+                  <SessionImage src={savedImages[0]} alt={t('shareImageAlt')} className="w-full h-full object-cover" />
+                ) : previewUrls.length > 0 ? (
                   <img src={previewUrls[0]} alt={t('shareImageAlt')} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-5xl text-[#8e8e93]" style={{ opacity: 0.55 }}>+</span>
@@ -166,6 +175,18 @@ export default function SharePage() {
           </section>
 
           <section>
+            <label className="block text-sm mb-3">
+              {pick({ zh: '实际完成进度', en: 'Actual progress' })}
+              <select className="ml-2 rounded-lg p-2" value={progress} onChange={e => setProgress(e.target.value)}>
+                <option value="" disabled>{pick({ zh: '请选择', en: 'Select' })}</option>
+                <option value="not_started">{pick({ zh: '尚未开始', en: 'Not started' })}</option>
+                <option value="partial">{pick({ zh: '部分完成', en: 'Partially done' })}</option>
+                <option value="completed">{pick({ zh: '全部完成', en: 'Completed' })}</option>
+                <option value="abandoned">{pick({ zh: '已放弃', en: 'Abandoned' })}</option>
+              </select>
+            </label>
+            {progress === 'completed' && unfinishedText.trim() &&
+              <p>{pick({ zh: '还有未完成步骤，请检查进度。', en: 'Check progress against unfinished steps.' })}</p>}
             <span className="nest-section-label">{t('shareStep3')}</span>
             <textarea
               className="nest-glass-card w-full rounded-[22px] p-4 text-sm text-ink outline-none resize-none"
@@ -180,7 +201,7 @@ export default function SharePage() {
             type="button"
             className="ios-primary-button w-full rounded-full py-4 flex items-center justify-center cursor-pointer disabled:opacity-60"
             onClick={handleGenerate}
-            disabled={submitting}
+            disabled={!progress || !sessionId || submitting || (progress === 'completed' && !!unfinishedText.trim())}
           >
             <span className="text-white text-lg font-semibold">{submitting ? t('shareSubmitting') : t('shareSubmit')}</span>
           </button>

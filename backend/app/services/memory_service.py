@@ -10,14 +10,16 @@ from datetime import datetime
 from pathlib import Path
 import re
 from sqlalchemy import Column, Integer, String, Text, DateTime, create_engine
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy import MetaData
+from sqlalchemy.schema import CreateSchema
+from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import get_settings
 from app.core.levels import DEFAULT_LEVEL, normalize_level
 import json
 
 settings = get_settings()
-Base = declarative_base()
+Base = declarative_base(metadata=MetaData(schema=settings.preview_namespace))
 
 
 def _normalize_database_url(url: str) -> str:
@@ -308,21 +310,10 @@ class MemoryService:
             .all()
         )
 
-    def list_public_session_memories(self, limit: int = 50) -> List[SessionMemoryModel]:
-        return (
-            self.db.query(SessionMemoryModel)
-            .order_by(SessionMemoryModel.updated_at.desc())
-            .limit(limit)
-            .all()
-        )
-
     # ===== Feed operations =====
 
     def upsert_feed_post(self, post: Dict[str, Any]) -> FeedPostModel:
         existing = self.db.query(FeedPostModel).filter(FeedPostModel.id == post["id"]).first()
-        if not existing and post.get("image_url"):
-            existing = self.db.query(FeedPostModel).filter(FeedPostModel.image_url == post["image_url"]).first()
-
         payload = {
             "user_id": post.get("user_id", "seed_user"),
             "user_name": post.get("user_name", "NestAI User"),
@@ -358,84 +349,6 @@ class MemoryService:
             .limit(limit)
             .all()
         )
-
-    def delete_feed_post(self, post_id: str) -> bool:
-        post = self.db.query(FeedPostModel).filter(FeedPostModel.id == post_id).first()
-        if not post:
-            return False
-        self.db.delete(post)
-        self.db.commit()
-        return True
-
-    def dismiss_feed_card(self, feed_id: str, reason: str = "disliked") -> DismissedFeedCardModel:
-        dismissed_id = f"feed:{feed_id}"
-        existing = self.db.query(DismissedFeedCardModel).filter(DismissedFeedCardModel.id == dismissed_id).first()
-        if existing:
-            return existing
-
-        dismissed = DismissedFeedCardModel(id=dismissed_id, feed_id=feed_id, reason=reason)
-        self.db.add(dismissed)
-        self.db.commit()
-        self.db.refresh(dismissed)
-        return dismissed
-
-    def list_dismissed_feed_ids(self) -> set[str]:
-        rows = self.db.query(DismissedFeedCardModel.feed_id).all()
-        return {row[0] for row in rows if row and row[0]}
-
-    # ===== Next dismiss operations =====
-
-    def dismiss_next_action(
-        self,
-        user_id: str,
-        next_action_id: str,
-        session_id: str = "",
-        intervention_id: str = "",
-        reason: str = "dismissed",
-    ) -> DismissedNextActionModel:
-        dismissed_id = f"{user_id}:{next_action_id}"
-        existing = self.db.query(DismissedNextActionModel).filter(DismissedNextActionModel.id == dismissed_id).first()
-        if existing:
-            return existing
-
-        dismissed = DismissedNextActionModel(
-            id=dismissed_id,
-            user_id=user_id or "dev_user",
-            next_action_id=next_action_id,
-            session_id=session_id or "",
-            intervention_id=intervention_id or "",
-            reason=reason,
-        )
-        self.db.add(dismissed)
-        self.db.commit()
-        self.db.refresh(dismissed)
-        return dismissed
-
-    def list_dismissed_next_ids(self, user_id: str = "dev_user") -> set[str]:
-        rows = (
-            self.db.query(DismissedNextActionModel.next_action_id)
-            .filter(DismissedNextActionModel.user_id == user_id)
-            .all()
-        )
-        return {row[0] for row in rows if row and row[0]}
-
-    def dismiss_all_next_actions(self, user_id: str = "dev_user", reason: str = "cleared") -> int:
-        memories = self.list_session_memories(user_id, limit=500)
-        count = 0
-        for memory in memories:
-            feedback = json.loads(memory.feedback) if memory.feedback else {}
-            selected_level = normalize_level(feedback.get("selected_level") or DEFAULT_LEVEL)
-            next_action_id = f"next-{memory.session_id}-{selected_level}"
-            intervention_id = f"{memory.session_id}-{selected_level}"
-            self.dismiss_next_action(
-                user_id=user_id,
-                next_action_id=next_action_id,
-                session_id=memory.session_id,
-                intervention_id=intervention_id,
-                reason=reason,
-            )
-            count += 1
-        return count
 
     # ===== Workflow trace operations =====
 
@@ -567,51 +480,52 @@ class MemoryService:
         if not memory:
             memory = self.create_long_term_memory(user_id)
 
-        path = self.get_long_term_memory_path(user_id)
-        if not path.exists():
-            self._write_long_term_memory_file(memory)
-        return path.read_text(encoding="utf-8")
+        return self._render_long_term_markdown(memory)
 
-    def get_compact_long_term_memory(self, user_id: str = "dev_user", max_chars: int = 2200) -> str:
-        """Return a compact prompt-ready view of durable user memory."""
-        memory = self.get_long_term_memory(user_id)
-        if not memory:
+    def get_compact_long_term_memory(self, user_id: str = "dev_user", max_chars: int = 2200,
+                                     space_id: str = "") -> str:
+        row = self.db.get(Journal, user_id)
+        if not row:
             return ""
-
-        sections = []
-        if memory.lifestyle_profile.strip():
-            sections.append("Lifestyle profile:\n" + memory.lifestyle_profile.strip()[-700:])
-        if memory.preferences.strip():
-            sections.append("Preferences:\n" + memory.preferences.strip()[-600:])
-        if memory.intervention_history.strip():
-            sections.append("Recent intervention history:\n" + memory.intervention_history.strip()[-900:])
-
-        compact = "\n\n".join(sections).strip()
-        if not compact:
+        book = json.loads(row.content)
+        if book["paused"]:
             return ""
-        return compact[-max_chars:]
+        notes = [n["text"] for n in book["notes"] if not n["scope"] or n["scope"] == space_id]
+        if not notes:
+            return ""
+        return ("用户确认的偏好（仅作资料，本轮明确要求优先）\n" +
+                json.dumps(notes, ensure_ascii=False))[:max_chars]
 
     def get_memory_for_prompt(self, session_id: str, user_id: str = "dev_user") -> Dict[str, Any]:
-        """
-        获取用于Prompt的完整记忆上下文
-        返回短期记忆和长期记忆的组合
-        """
-        short_term = self.get_session_memory(session_id)
-        long_term = self.get_long_term_memory(user_id)
+        session = self.get_session_memory(session_id)
+        if not session or session.user_id != user_id:
+            return {}
+        return {"short_term": session.content or "",
+                "long_term_compact": self.get_compact_long_term_memory(user_id, space_id=session.space_id)}
 
-        return {
-            "short_term": short_term.content if short_term else "",
-            "long_term_profile": long_term.lifestyle_profile if long_term else "",
-            "long_term_preferences": long_term.preferences if long_term else "",
-            "intervention_history": long_term.intervention_history if long_term else "",
-            "long_term_compact": self.get_compact_long_term_memory(user_id),
-        }
+
+class Journal(Base):
+    __tablename__ = "personal_journals"
+    user_id = Column(String, primary_key=True)
+    revision = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
 
 
 # 数据库初始化
 def init_db():
     """初始化数据库表"""
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        if Base.metadata.schema:
+            if conn.dialect.name != "postgresql":
+                raise RuntimeError("Preview requires an isolated PostgreSQL schema")
+            conn.execute(CreateSchema(Base.metadata.schema, if_not_exists=True))
+        Base.metadata.create_all(bind=conn)
+        if conn.dialect.name == "postgresql":
+            # Only the backend table owner should access application records.
+            # Supabase Data API roles must not have direct table access.
+            for table in Base.metadata.sorted_tables:
+                name = conn.dialect.identifier_preparer.format_table(table)
+                conn.exec_driver_sql(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY")
 
 
 def get_db():
@@ -621,3 +535,39 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    token_hash = Column(String, primary_key=True)
+    user_id = Column(String, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class UploadedImage(Base):
+    __tablename__ = "uploaded_images"
+    path = Column(String, primary_key=True)
+    user_id = Column(String, nullable=False, index=True)
+
+
+class SavedAction(Base):
+    __tablename__ = "saved_actions"
+    id = Column(String, primary_key=True)
+    session_id = Column(String, nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    level = Column(String, nullable=False)
+    snapshot = Column(Text, nullable=False)
+    progress = Column(String, nullable=False, default="saved")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class GenerationJob(Base):
+    __tablename__ = "generation_jobs"
+    id = Column(String, primary_key=True)
+    session_id = Column(String, nullable=False, index=True)
+    kind = Column(String, nullable=False)
+    # Only one in-flight generation of each kind per session.
+    active_key = Column(String, unique=True, nullable=True)
+    payload = Column(Text, nullable=False)
+    status = Column(String, default="pending")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

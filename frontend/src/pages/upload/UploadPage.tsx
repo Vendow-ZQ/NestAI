@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { BilingualTitle } from '@/components/BilingualTitle'
 import { ImageLightbox } from '@/components/ImageLightbox'
 import { NobiMascot } from '@/components/NobiMascot'
-import { apiUrl } from '@/lib/api'
+import { authFetch, apiUrl } from '@/lib/api'
 import { useErrorMessages } from '@/lib/error-messages'
 import { useI18n } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space-store'
@@ -29,7 +29,7 @@ export default function UploadPage() {
   const [files, setFiles] = useState<File[]>([])
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
   const [leavingToGrow, setLeavingToGrow] = useState(false)
-  const [sourceSheetOpen, setSourceSheetOpen] = useState(false)
+  const [sourceSheetOpen, setSourceSheetOpen] = useState(location.state?.choosePhoto === true)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const [cameraError, setCameraError] = useState('')
@@ -177,7 +177,7 @@ export default function UploadPage() {
         formData.append('images', file, file.name)
       })
 
-      const uploadRes = await fetch(apiUrl('/api/upload/'), {
+      const uploadRes = await authFetch(apiUrl('/api/upload/'), {
         method: 'POST',
         body: formData,
       })
@@ -187,7 +187,7 @@ export default function UploadPage() {
       const uploadData = await uploadRes.json()
       const imageUrls = uploadData.data.urls as string[]
 
-      const spaceRes = await fetch(apiUrl('/api/spaces/'), {
+      const spaceRes = await authFetch(apiUrl('/api/spaces/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ images: imageUrls, userId: currentUser.id }),
@@ -198,7 +198,7 @@ export default function UploadPage() {
       const spaceData = await spaceRes.json()
       const spaceId = spaceData.data.id
 
-      const sessionRes = await fetch(apiUrl('/api/sessions/'), {
+      const sessionRes = await authFetch(apiUrl('/api/sessions/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ spaceId, images: imageUrls, userId: currentUser.id }),

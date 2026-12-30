@@ -43,6 +43,10 @@ NestAI/
   vercel.json                  # Vercel 前端部署配置
 ```
 
+## 账号、收藏与后台生成
+
+首次部署或升级前请阅读[账号与图片迁移说明](docs/Account_upgrade.md)。登录使用 Supabase 邮箱验证码。Grow 只展示已发布内容，Next 只展示主动保存的方案。出图和回信按任务 ID 查询。
+
 ## 本地启动
 
 安装依赖：
@@ -51,6 +55,23 @@ NestAI/
 pnpm install
 python -m pip install -r backend/requirements.txt
 ```
+
+### 本地免邮箱体验
+
+在开发环境使用本地 SQLite 和本地文件存储，留空 Supabase 配置。用安装了后端依赖的 Python 启动，另开一个终端启动前端。以下命令均从项目根目录开始。
+
+```bash
+# 终端一
+cd backend && python local.py
+# 终端二
+cd frontend && npm run dev -- --host 127.0.0.1 --port 5197 --strictPort
+```
+
+打开 [本地应用](http://127.0.0.1:5197) 使用本地登录，也可查看[示例空间](http://127.0.0.1:5197/grow?demo=1)。常规后端启动方式不提供本地登录。真实模型生成仍需配置有效密钥。
+
+参阅 [1.1 产品需求](docs/NestAI_PRD_v1.1.md) 和[交互设计稿](docs/NestAI_v1.1_preview.html)。
+
+### 邮箱登录与模型配置
 
 创建后端环境变量文件：
 
@@ -61,6 +82,8 @@ cp backend/.env.example backend/.env
 至少需要配置：
 
 ```env
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 OPENAI_API_KEY=your_key
 DEFAULT_LLM_PROVIDER=OPENAI
 VISION_LLM_PROVIDER=OPENAI
@@ -165,11 +188,12 @@ pnpm build
 pnpm --dir frontend build
 ```
 
-后端语法检查：
+后端离线回归测试：
 
 ```bash
 cd backend
-python -m compileall app
+python -m pip install pytest
+python -m pytest -q test_regressions.py
 ```
 
 如果本地保留了未上传 GitHub 的 `tests/` 目录，可以继续运行本地专项测试；线上仓库和云部署不依赖这些测试文件。

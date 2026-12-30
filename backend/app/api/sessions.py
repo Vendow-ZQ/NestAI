@@ -2,7 +2,13 @@
 会话管理API路由 - 对应前端需求
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Literal
+from sqlalchemy.exc import IntegrityError
+from app.core.auth import identity, check_owner
+from app.core.config import get_settings
+from app.api.media import owned_uploads
+from app.services.memory_service import FeedPostModel, SavedAction, GenerationJob
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
@@ -11,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.levels import DEFAULT_LEVEL, get_plan_for_level, level_label, normalize_level
 from app.services.memory_service import MemoryService, get_db
-from app.services.workflow_service import get_workflow_service, WorkflowService
+from app.services.workflow_service import get_workflow_service
 from app.services.vision_service import get_vision_service
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
@@ -111,7 +117,7 @@ def create_display_summary(space_summary: str) -> str:
 
 class CreateSessionRequest(BaseModel):
     spaceId: str
-    userId: Optional[str] = "dev_user"
+    userId: Optional[str] = None
     images: Optional[List[str]] = []  # 图片URL列表，避免依赖spaces_db
 
 
@@ -125,19 +131,6 @@ class GenerateInterventionRequest(BaseModel):
     aspiration: List[str]
     current_state: List[str]
     constraints: Dict[str, str]
-
-
-class GenerateLetterRequest(BaseModel):
-    selected_level: str  # tonight, this_week, this_month
-    completion_status: str  # 完全做到, 部分做到, 尝试但未完成, 看了但没做
-    user_feeling: str
-    after_images: Optional[List[str]] = []
-    unfinished_steps: Optional[List[str]] = []
-
-
-class GenerateImagesRequest(BaseModel):
-    level: Optional[str] = DEFAULT_LEVEL
-    tabs: Optional[List[str]] = None
 
 
 class PublishFeedRequest(BaseModel):
@@ -186,16 +179,11 @@ def is_frontend_questionnaire(value: Any) -> bool:
     return True
 
 
-def build_next_action_from_plan(memory) -> Optional[Dict[str, Any]]:
-    intervention_plan = safe_json_loads(memory.intervention_plan, {})
-    space_analysis = safe_json_loads(memory.space_analysis, {})
-    feedback = safe_json_loads(memory.feedback, {})
-
-    selected_level = normalize_level(feedback.get("selected_level") or DEFAULT_LEVEL)
-    plan = get_plan_for_level(intervention_plan, selected_level, None)
+def build_next_action_from_plan(memory, selected_level):
+    plan = safe_json_loads(memory.intervention_plan, {}).get(selected_level)
     if not isinstance(plan, dict):
-        return None
-
+        raise HTTPException(400, "Plan unavailable")
+    space_analysis = safe_json_loads(memory.space_analysis, {})
     first_steps = plan.get("firstSteps") or []
     images = space_analysis.get("images") or []
 
@@ -204,45 +192,16 @@ def build_next_action_from_plan(memory) -> Optional[Dict[str, Any]]:
         "sessionId": memory.session_id,
         "title": plan.get("title") or "继续改造这个空间",
         "spaceName": "我的空间",
-        "lifestyleGoal": plan.get("diagnosis") or "让空间更靠近想要的生活状态",
+        "lifestyleGoal": plan.get("shortNote") or "",
         "firstStep": first_steps[0] if first_steps else "先选择一个最小动作开始",
         "estimatedTime": plan.get("estimatedTime") or "约 10 分钟",
         "costRange": plan.get("costRange") or level_label(selected_level),
         "previewImage": plan.get("afterImage") or (images[0] if images else ""),
-        "completed": memory.status in ("feedback_done", "letter_done"),
+        "completed": False,
         "interventionId": f"{memory.session_id}-{selected_level}",
         "level": selected_level,
         "sceneId": memory.space_id,
     }
-
-def list_feed_seed_images() -> List[str]:
-    from pathlib import Path
-
-    from app.core.config import get_settings
-
-    seed_dir = Path(get_settings().upload_dir) / "feed-seed"
-    if not seed_dir.exists():
-        return []
-
-    allowed = {".jpg", ".jpeg", ".png", ".webp"}
-    return [
-        f"/uploads/feed-seed/{path.name}"
-        for path in sorted(seed_dir.iterdir())
-        if path.is_file() and path.suffix.lower() in allowed
-    ]
-
-
-def pick_feed_image(memory, images: List[str], seed_images: Optional[List[str]] = None) -> str:
-    import hashlib
-
-    key = memory.session_id or memory.user_id or ""
-    index_seed = int(hashlib.sha1(key.encode("utf-8")).hexdigest()[:8], 16)
-    if images:
-        return images[index_seed % len(images)]
-    if seed_images:
-        return seed_images[index_seed % len(seed_images)]
-    return ""
-
 
 def collect_effect_images(feedback: Dict[str, Any], plan: Dict[str, Any]) -> List[str]:
     """Return only post-change / generated-result images, never original uploads."""
@@ -276,65 +235,13 @@ def display_user_name(user_id: str) -> str:
     return compact.title() if compact else "NestAI User"
 
 
-def build_feed_item_from_session(memory, seed_images: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
-    space_analysis = safe_json_loads(memory.space_analysis, {})
-    intervention_plan = safe_json_loads(memory.intervention_plan, {})
-    feedback = safe_json_loads(memory.feedback, {})
-
-    if not space_analysis and not intervention_plan:
-        return None
-
-    display_summary = space_analysis.get("display_summary") or space_analysis.get("summary") or "一个正在被重新理解的空间"
-    title = "我的空间变化"
-    default_plan = {}
-    if isinstance(intervention_plan, dict):
-        default_plan = get_plan_for_level(intervention_plan, DEFAULT_LEVEL, {}) or {}
-        if isinstance(default_plan, dict) and default_plan.get("title"):
-            title = default_plan["title"]
-
-    effect_images = collect_effect_images(feedback, default_plan if isinstance(default_plan, dict) else {})
-    image = pick_feed_image(memory, effect_images, seed_images)
-    if not image:
-        return None
-
-    return {
-        "id": f"feed-{memory.session_id}",
-        "sessionId": memory.session_id,
-        "userId": memory.user_id,
-        "userName": display_user_name(memory.user_id),
-        "userAvatar": "",
-        "title": title,
-        "description": display_summary[:120],
-        "image": image,
-        "location": "NestAI",
-        "lifestyleKeywords": ["空间", "生活方式"],
-        "createdAt": memory.updated_at.isoformat(),
-    }
-
-
-# ============== API路由 ==============
-
-def build_feed_item_from_post(post, memory_service: Optional[MemoryService] = None) -> Optional[Dict[str, Any]]:
+def build_feed_item_from_post(post, uid):
     session_id = None
-    session_prefix = "feed-session-"
-    if isinstance(post.id, str) and post.id.startswith(session_prefix):
-        session_id = post.id[len(session_prefix):]
-
+    if post.user_id == uid and post.id.startswith("feed-session-"):
+        session_id = post.id.removeprefix("feed-session-")
     image_url = post.image_url
-    if session_id and memory_service:
-        memory = memory_service.get_session_memory(session_id)
-        if memory:
-            space_analysis = safe_json_loads(memory.space_analysis, {})
-            intervention_plan = safe_json_loads(memory.intervention_plan, {})
-            feedback = safe_json_loads(memory.feedback, {})
-            selected_level = normalize_level(feedback.get("selected_level") or DEFAULT_LEVEL)
-            plan = get_plan_for_level(intervention_plan, selected_level, {}) if isinstance(intervention_plan, dict) else {}
-            if not isinstance(plan, dict):
-                plan = {}
-            image_url = select_publish_image(None, feedback, plan, space_analysis)
-            if not image_url:
-                return None
-
+    if post.id.startswith("feed-session-") or "/uploads/" in image_url:
+        image_url = f"/api/feed-image/{post.id}"
     return {
         "id": post.id,
         "sessionId": session_id,
@@ -350,41 +257,11 @@ def build_feed_item_from_post(post, memory_service: Optional[MemoryService] = No
     }
 
 
-def first_text(value: Any, fallback: str = "") -> str:
-    if isinstance(value, list):
-        for item in value:
-            if isinstance(item, str) and item.strip():
-                return item.strip()
-    if isinstance(value, str) and value.strip():
-        return value.strip()
-    return fallback
-
-
-def select_publish_image(
-    requested_image: Optional[str],
-    feedback: Dict[str, Any],
-    plan: Dict[str, Any],
-    space_analysis: Dict[str, Any],
-) -> str:
-    effect_images = collect_effect_images(feedback, plan)
-    if effect_images:
-        return effect_images[0]
-
-    original_images = space_analysis.get("images") if isinstance(space_analysis, dict) else []
-    if not isinstance(original_images, list):
-        original_images = []
-
-    if requested_image and requested_image not in original_images:
-        return requested_image
-
-    return ""
-
-
 @router.post("", include_in_schema=False)
 @router.post("/")
-async def create_session(
+def create_session(
     req: CreateSessionRequest,
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """
     创建新会话
@@ -397,7 +274,12 @@ async def create_session(
     session_id = str(uuid.uuid4())
 
     # 创建短期记忆记录
-    user_id = req.userId or "dev_user"
+    check_owner(uid, req.userId)
+    space = memory_service.get_space(req.spaceId)
+    if not space or space.user_id != uid:
+        raise HTTPException(404, "Space not found")
+    req.images = owned_uploads(db, uid, req.images or json.loads(space.images))
+    user_id = uid
     if not memory_service.get_long_term_memory(user_id):
         memory_service.create_long_term_memory(user_id)
 
@@ -427,10 +309,10 @@ async def create_session(
 
 
 @router.post("/{session_id}/analyze")
-async def analyze_space(
+def analyze_space(
     session_id: str,
     force: bool = Query(False, description="Re-run P001 image analysis even when cached questions exist."),
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """
     分析空间图片 (P001)
@@ -459,6 +341,7 @@ async def analyze_space(
         if not image_urls:
             raise HTTPException(status_code=400, detail="No images found for this space")
 
+        owned_uploads(db, uid, image_urls)
         if not force and memory.status == "analyzed" and memory.space_analysis:
             try:
                 existing = json.loads(memory.space_analysis)
@@ -478,17 +361,23 @@ async def analyze_space(
 
         # 使用视觉服务分析图片
         vision_service = get_vision_service()
-        long_term_context = memory_service.get_compact_long_term_memory(memory.user_id)
-        result = await vision_service.analyze_space_image(
+        long_term_context = memory_service.get_compact_long_term_memory(memory.user_id, space_id=memory.space_id)
+        space_id = memory.space_id
+        db.rollback()  # Release the read transaction before the model call.
+        result = vision_service.analyze_space_image(
             image_urls=image_urls,
-            space_id=memory.space_id,
+            space_id=space_id,
             long_term_context=long_term_context
         )
+
+        if get_settings().is_pull_request and (result.get("error") or result.get("fallback_used")):
+            raise HTTPException(502, "Preview requires live vision results")
 
         # 保存结果到数据库（保留原有的images + 新的人格洞察数据）
         if result.get("space_summary"):
             import json
             analysis_data = {
+                "generic": bool(result.get("error") or result.get("fallback_used")),
                 "summary": result["space_summary"],
                 "display_summary": create_display_summary(result["space_summary"]),
                 "questions": result.get("questions", []),
@@ -523,35 +412,25 @@ async def analyze_space(
             }
         })
 
-    except Exception as e:
-        import traceback, sys
-        error_detail = f"Analyze error: {str(e)}\n{traceback.format_exc()}"
-        sys.stderr.write(error_detail)
-        sys.stderr.flush()
-        raise HTTPException(status_code=500, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, "Analysis failed") from exc
 
 
 @router.get("", include_in_schema=False)
 @router.get("/")
-async def list_sessions(
-    userId: Optional[str] = "dev_user",
-    db: Session = Depends(get_db)
+def list_sessions(
+    userId: Optional[str] = None,
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """List persisted sessions and derive lightweight feed/next data."""
     memory_service = MemoryService(db)
-    user_id = userId or "dev_user"
-    if not memory_service.get_long_term_memory(user_id):
-        memory_service.create_long_term_memory(user_id)
-    memories = memory_service.list_session_memories(user_id)
-    feed_posts = memory_service.list_feed_posts()
-    public_memories = memory_service.list_public_session_memories()
-    seed_images = list_feed_seed_images()
-    dismissed_next_ids = memory_service.list_dismissed_next_ids(user_id)
-    dismissed_feed_ids = memory_service.list_dismissed_feed_ids()
-
+    memories = memory_service.list_session_memories(uid)
+    feed = [build_feed_item_from_post(post, uid) for post in memory_service.list_feed_posts()]
+    actions = db.query(SavedAction).filter_by(user_id=uid).order_by(SavedAction.created_at.desc())
+    next_actions = [serialize_action(row) for row in actions]
     sessions = []
-    feed = []
-    next_actions = []
 
     for memory in memories:
         space_analysis = safe_json_loads(memory.space_analysis, {})
@@ -571,23 +450,6 @@ async def list_sessions(
             "updatedAt": memory.updated_at.isoformat(),
         })
 
-        action = build_next_action_from_plan(memory)
-        if action and action["id"] not in dismissed_next_ids:
-            next_actions.append(action)
-
-    feed = [
-        item
-        for post in feed_posts
-        if post.id not in dismissed_feed_ids
-        if (item := build_feed_item_from_post(post, memory_service)) is not None
-    ]
-
-    if not feed:
-        for memory in public_memories:
-            feed_item = build_feed_item_from_session(memory, seed_images)
-            if feed_item and feed_item["id"] not in dismissed_feed_ids:
-                feed.append(feed_item)
-
     return JSONResponse({
         "success": True,
         "data": {
@@ -598,88 +460,64 @@ async def list_sessions(
     })
 
 
+def serialize_action(row):
+    return {**json.loads(row.snapshot), "progress": row.progress, "completed": row.progress == "completed"}
+
+
+class SaveActionRequest(BaseModel):
+    level: Literal["low_budget", "standard_budget", "sufficient_budget"]
+
+
+@router.post("/{session_id}/next")
+def save_action(session_id: str, req: SaveActionRequest, uid: str = Depends(identity), db: Session = Depends(get_db)):
+    memory = MemoryService(db).get_session_memory(session_id)
+    item = build_next_action_from_plan(memory, req.level)
+    row = db.get(SavedAction, item["id"])
+    if not row:
+        feedback = safe_json_loads(memory.feedback, {})
+        progress = feedback.get("progress", "saved") if feedback.get("selected_level") == req.level else "saved"
+        row = SavedAction(id=item["id"], session_id=session_id, user_id=uid, level=req.level,
+                          snapshot=json.dumps(item, ensure_ascii=False), progress=progress)
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            row = db.get(SavedAction, item["id"])
+            if not row:
+                raise
+    return {"success": True, "data": serialize_action(row)}
+
+
 @router.post("/next/dismiss")
-async def dismiss_next_action(
-    req: DismissNextRequest,
-    db: Session = Depends(get_db),
-):
-    memory_service = MemoryService(db)
-    user_id = req.user_id or "dev_user"
-    memory_service.dismiss_next_action(
-        user_id=user_id,
-        next_action_id=req.next_action_id,
-        session_id=req.session_id or "",
-        intervention_id=req.intervention_id or "",
-        reason=req.reason or "dismissed",
-    )
-    return JSONResponse({
-        "success": True,
-        "data": {"dismissed": True, "nextActionId": req.next_action_id},
-    })
+def dismiss_next_action(req: DismissNextRequest, uid: str = Depends(identity), db: Session = Depends(get_db)):
+    check_owner(uid, req.user_id)
+    db.query(SavedAction).filter_by(user_id=uid, id=req.next_action_id).delete()
+    db.commit()
+    return {"success": True, "data": {"dismissed": True, "nextActionId": req.next_action_id}}
 
 
 @router.post("/next/clear")
-async def clear_next_actions(
-    userId: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
-):
-    memory_service = MemoryService(db)
-    user_id = userId or "dev_user"
-    count = memory_service.dismiss_all_next_actions(user_id, reason="cleared")
-    return JSONResponse({
-        "success": True,
-        "data": {"cleared": True, "count": count},
-    })
+def clear_next_actions(uid: str = Depends(identity), db: Session = Depends(get_db)):
+    count = db.query(SavedAction).filter_by(user_id=uid).delete()
+    db.commit()
+    return {"success": True, "data": {"cleared": True, "count": count}}
 
 
 @router.delete("/feed/{feed_id}")
-async def delete_feed_post(
-    feed_id: str,
-    db: Session = Depends(get_db),
-):
-    memory_service = MemoryService(db)
-    deleted = memory_service.delete_feed_post(feed_id)
-    if not deleted:
-        memory_service.dismiss_feed_card(feed_id)
-    return JSONResponse({
-        "success": True,
-        "data": {"deleted": True, "feedId": feed_id, "persistedPostDeleted": deleted},
-    })
-
-
-@router.get("/health")
-async def health_check():
-    return {"status": "ok", "service": "sessions"}
-
-
-@router.get("/debug/config")
-async def test_config():
-    """Test runtime LLM configuration loading."""
-    import os
-    from app.core.config import load_llm_configs, get_default_llm_config
-
-    result = {
-        "cwd": os.getcwd(),
-        "openai_key_exists": "OPENAI_API_KEY" in os.environ,
-        "configs_loaded": list(load_llm_configs().keys()),
-        "default_config": None
-    }
-
-    default = get_default_llm_config()
-    if default:
-        result["default_config"] = {
-            "name": default.name,
-            "api_key_preview": default.api_key[:10] + "..." if default.api_key else "EMPTY",
-            "type": default.type
-        }
-
-    return result
+def delete_feed_post(feed_id: str, uid: str = Depends(identity), db: Session = Depends(get_db)):
+    post = db.get(FeedPostModel, feed_id)
+    if not post or post.user_id != uid:
+        raise HTTPException(404, "Post not found")
+    db.delete(post)
+    db.commit()
+    return {"success": True, "data": {"deleted": True, "feedId": feed_id}}
 
 
 @router.get("/{session_id}")
-async def get_session(
+def get_session(
     session_id: str,
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """
     获取会话详情
@@ -712,11 +550,14 @@ async def get_session(
                 pass
 
         # 构建响应数据
+        image_job = db.query(GenerationJob).filter_by(active_key=f"{session_id}:image").first()
         response_data = {
+            "imageJob": image_job.id if image_job else None,
             "sessionId": memory.session_id,
             "spaceId": memory.space_id,
             "userId": memory.user_id,
             "status": memory.status,
+            "savedLevels": [row.level for row in db.query(SavedAction).filter_by(session_id=session_id, user_id=uid)],
             "shortTermMemory": memory.content,
             "spaceAnalysis": space_analysis,
             "interventionPlan": intervention_plan,
@@ -740,15 +581,17 @@ async def get_session(
             "data": response_data
         })
 
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Session operation failed") from e
 
 
 @router.post("/{session_id}/intervention")
-async def generate_intervention(
+def generate_intervention(
     session_id: str,
     req: GenerateInterventionRequest,
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """
     生成干预方案 (P002)
@@ -764,13 +607,15 @@ async def generate_intervention(
             raise HTTPException(status_code=404, detail="Session not found")
 
         # 运行干预方案生成工作流
-        result = await workflow_service.run_intervention_generation(
+        result = workflow_service.run_intervention_generation(
             session_id=session_id,
             aspiration=req.aspiration,
             current_state=req.current_state,
             constraints=req.constraints
         )
 
+        if get_settings().is_pull_request and result.get("error"):
+            raise HTTPException(502, "Preview requires a live intervention plan")
         if result.get("error") and not result.get("intervention_plan"):
             return JSONResponse({
                 "success": False,
@@ -784,57 +629,17 @@ async def generate_intervention(
             }
         })
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.post("/{session_id}/generate-images")
-async def generate_images(
-    session_id: str,
-    req: GenerateImagesRequest,
-    db: Session = Depends(get_db)
-):
-    """
-    Translate the selected intervention tier into image-edit prompts and generate real preview images.
-    """
-    try:
-        memory_service = MemoryService(db)
-        memory = memory_service.get_session_memory(session_id)
-        if not memory:
-            raise HTTPException(status_code=404, detail="Session not found")
-
-        workflow_service = get_workflow_service(memory_service)
-        level = normalize_level(req.level or DEFAULT_LEVEL)
-        result = await workflow_service.run_image_generation(session_id, level, req.tabs or ["render1"])
-        intervention_plan = result.get("intervention_plan") or {}
-        plan = get_plan_for_level(intervention_plan, level, None)
-        if not isinstance(plan, dict):
-            raise HTTPException(status_code=400, detail="No intervention plan found")
-
-        generated_images = result.get("generated_images") or {}
-
-        return JSONResponse({
-            "success": True,
-            "data": {
-                "status": "generated" if generated_images else "failed",
-                "level": level,
-                "imagePrompts": result.get("image_prompts") or plan.get("imagePrompts", {}),
-                "generatedImages": generated_images,
-                "interventionPlan": intervention_plan,
-                "message": "Images generated." if generated_images else (result.get("error") or "Image generation failed."),
-            },
-        })
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Session operation failed") from e
 
 
 @router.post("/{session_id}/publish-feed")
-async def publish_session_to_feed(
+def publish_session_to_feed(
     session_id: str,
     req: PublishFeedRequest,
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """Persist the current session's visible result as a real Grow feed post."""
     try:
@@ -854,18 +659,14 @@ async def publish_session_to_feed(
         if not isinstance(plan, dict):
             plan = {}
 
-        image_url = select_publish_image(req.image, feedback, plan, space_analysis)
-        if not image_url:
-            raise HTTPException(status_code=400, detail="No image found to publish")
+        allowed = collect_effect_images(feedback, plan)
+        image_url = req.image
+        if not image_url or image_url not in allowed or image_url in space_analysis.get("images", []):
+            raise HTTPException(400, "Select an available result image")
+        owned_uploads(db, uid, [image_url])
 
-        title = req.title or plan.get("title") or "我的空间变化"
-        description = (
-            req.description
-            or plan.get("diagnosis")
-            or space_analysis.get("display_summary")
-            or space_analysis.get("summary")
-            or first_text(memory.letter_content, "一次真实完成的空间行动。")
-        )
+        title = req.title or "我的空间变化"
+        description = req.description or ""
         if isinstance(description, str):
             description = description.replace("\n", " ").strip()[:180]
 
@@ -889,78 +690,18 @@ async def publish_session_to_feed(
 
         return JSONResponse({
             "success": True,
-            "data": build_feed_item_from_post(post),
+            "data": build_feed_item_from_post(post, uid),
         })
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.post("/{session_id}/letter")
-async def generate_letter(
-    session_id: str,
-    req: GenerateLetterRequest,
-    db: Session = Depends(get_db)
-):
-    """
-    生成告别信 (P003)
-    对应前端：LetterPage
-    """
-    try:
-        memory_service = MemoryService(db)
-        workflow_service = get_workflow_service(memory_service)
-
-        # 检查session是否存在
-        memory = memory_service.get_session_memory(session_id)
-        if not memory:
-            raise HTTPException(status_code=404, detail="Session not found")
-
-        feedback_data = {
-            "selected_level": normalize_level(req.selected_level),
-            "selected_level_label": level_label(req.selected_level),
-            "completion_status": req.completion_status,
-            "user_feeling": req.user_feeling,
-            "after_images": req.after_images or [],
-            "unfinished_steps": req.unfinished_steps or []
-        }
-        memory_service.update_session_field(session_id, "feedback", feedback_data)
-
-        enriched_feeling = req.user_feeling
-        if req.after_images:
-            enriched_feeling += f"\n\n用户上传了变化后的图片：{', '.join(req.after_images)}"
-        if req.unfinished_steps:
-            enriched_feeling += f"\n\n用户提到还没做到：{'、'.join(req.unfinished_steps)}"
-
-        # 运行告别信生成工作流
-        result = await workflow_service.run_letter_generation(
-            session_id=session_id,
-            selected_level=normalize_level(req.selected_level),
-            completion_status=req.completion_status,
-            user_feeling=enriched_feeling
-        )
-
-        if result.get("error") and not result.get("farewell_letter"):
-            return JSONResponse({
-                "success": False,
-                "error": result["error"]
-            }, status_code=500)
-
-        return JSONResponse({
-            "success": True,
-            "data": {
-                "letter": result["farewell_letter"]
-            }
-        })
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Session operation failed") from e
 
 
 @router.get("/{session_id}/letter")
-async def get_letter(
+def get_letter(
     session_id: str,
-    db: Session = Depends(get_db)
+    uid: str = Depends(identity), db: Session = Depends(get_db)
 ):
     """
     获取已生成的告别信
@@ -979,35 +720,7 @@ async def get_letter(
             }
         })
 
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-# TODO: 添加健康检查端点
-@router.get("/health")
-async def health_check():
-    return {"status": "ok", "service": "sessions"}
-
-
-@router.get("/debug/config")
-async def test_config():
-    """测试配置加载"""
-    import os
-    from app.core.config import load_llm_configs, get_default_llm_config
-
-    result = {
-        "cwd": os.getcwd(),
-        "openai_key_exists": "OPENAI_API_KEY" in os.environ,
-        "configs_loaded": list(load_llm_configs().keys()),
-        "default_config": None
-    }
-
-    default = get_default_llm_config()
-    if default:
-        result["default_config"] = {
-            "name": default.name,
-            "api_key_preview": default.api_key[:10] + "..." if default.api_key else "EMPTY",
-            "type": default.type
-        }
-
-    return result
+        raise HTTPException(status_code=500, detail="Session operation failed") from e

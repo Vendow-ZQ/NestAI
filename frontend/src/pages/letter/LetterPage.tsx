@@ -1,3 +1,4 @@
+import { SessionImage } from '@/components/SessionImage'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -17,7 +18,7 @@ function splitLetter(content?: string | null) {
 export default function LetterPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const sessionId = searchParams.get('sessionId')
   const addLetter = useMemoryStore((s) => s.addLetter)
   const [session, setSession] = useState<SessionData | null>(null)
@@ -79,6 +80,7 @@ export default function LetterPage() {
       await api.publishToGrow(sessionId, {
         level: selectedLevel,
         image: afterImage,
+        title: selectedPlan?.title || t('letterTitle'),
       })
       setShared(true)
     } catch (err) {
@@ -93,7 +95,7 @@ export default function LetterPage() {
     <div className="nest-glass-card flex-shrink-0 rounded-[22px] overflow-hidden" style={{ width: '85vw', maxWidth: '360px' }}>
       <div className="nest-media-stage" style={{ aspectRatio: '4 / 3' }}>
         {src ? (
-          <img src={src} alt={label} className="w-full h-full object-cover" />
+          <SessionImage src={src} alt={label} className="w-full h-full object-cover" />
         ) : (
           <PlaceholderImage label={label} className="w-full h-full" />
         )}
@@ -169,6 +171,10 @@ export default function LetterPage() {
           )}
 
           <div className="my-8 flex flex-col gap-3">
+            {afterImage && !shared && <p className="text-xs text-center text-[#6e6e73]">
+              {pick({ zh: '发布后，其他用户将看到改造后的图片和标题', en: 'Grow will show your after image and title' })}
+              「{selectedPlan?.title || t('letterTitle')}」
+            </p>}
             <button
               type="button"
               className="ios-primary-button rounded-full py-3 flex items-center justify-center cursor-pointer disabled:opacity-60"
