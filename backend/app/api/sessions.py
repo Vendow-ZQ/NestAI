@@ -5,6 +5,7 @@
 from typing import Literal
 from sqlalchemy.exc import IntegrityError
 from app.core.auth import identity, check_owner
+from app.core.config import get_settings
 from app.api.media import owned_uploads
 from app.services.memory_service import FeedPostModel, SavedAction, GenerationJob
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -369,6 +370,9 @@ def analyze_space(
             long_term_context=long_term_context
         )
 
+        if get_settings().is_pull_request and (result.get("error") or result.get("fallback_used")):
+            raise HTTPException(502, "Preview requires live vision results")
+
         # 保存结果到数据库（保留原有的images + 新的人格洞察数据）
         if result.get("space_summary"):
             import json
@@ -609,6 +613,8 @@ def generate_intervention(
             constraints=req.constraints
         )
 
+        if get_settings().is_pull_request and result.get("error"):
+            raise HTTPException(502, "Preview requires a live intervention plan")
         if result.get("error") and not result.get("intervention_plan"):
             return JSONResponse({
                 "success": False,

@@ -4,6 +4,7 @@ from typing import Any, Dict
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.levels import DEFAULT_LEVEL, get_plan_for_level, level_label, normalize_level
+from app.core.config import get_settings
 from app.core.llm_manager import llm_manager
 from app.prompts import create_p002_prompt, create_p004_prompt
 from app.services.image_generation_service import get_image_generation_service
@@ -114,6 +115,8 @@ def generate_images_node(state: NestAIState) -> NestAIState:
         tabs = state.get("image_tabs") or ["render1"]
         source_images = state.get("source_images") or []
 
+        if get_settings().is_pull_request and state.get("error"):
+            raise ValueError("Preview requires live image prompts")
         image_service = get_image_generation_service()
         generated = image_service.generate_from_original(
             session_id=state["session_id"],

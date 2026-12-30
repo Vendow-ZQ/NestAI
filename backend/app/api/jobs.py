@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.media import owned_uploads
 from app.core.auth import identity
+from app.core.config import get_settings
 from app.core.levels import level_label
 from app.services.memory_service import (
     GenerationJob, LongTermMemoryModel, MemoryService, SavedAction, SessionLocal, UploadedImage, get_db,
@@ -139,6 +140,8 @@ def run_job(job_id):
                     feeling += "\n尚未完成：" + "、".join(payload["unfinished_steps"])
                 result = workflow.run_letter_generation(sid, payload["selected_level"],
                                                         payload["completion_status"], feeling)
+                if get_settings().is_pull_request and result.get("error"):
+                    raise ValueError("Preview requires a live letter")
                 if not result.get("farewell_letter"):
                     raise ValueError("No letter")
             else:

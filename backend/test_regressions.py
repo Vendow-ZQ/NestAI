@@ -250,3 +250,15 @@ def test_preview_namespace(monkeypatch):
         storage._supabase_object_endpoint("a.png")
     settings.is_pull_request = False
     assert storage._supabase_object_endpoint("a.png").endswith("/test/a.png")
+
+
+def test_preview_does_not_accept_fallback_letter(ctx, monkeypatch):
+    x = ctx
+    monkeypatch.setattr(jobs.get_settings(), "is_pull_request", True)
+    monkeypatch.setattr(jobs.get_settings(), "render_service_id", "srv-test")
+    monkeypatch.setattr(jobs, "get_workflow_service", lambda _: SimpleNamespace(
+        run_letter_generation=lambda *args: {"farewell_letter":"placeholder", "error":"fallback"}))
+    payload = {"selected_level":"low_budget", "progress":"partial", "user_feeling":"test"}
+    job = data(x.c.post(x.url+"/feedback", headers=x.a, json=payload))
+    assert data(x.c.get(x.url+"/jobs/"+job["jobId"], headers=x.a))["status"] == "failed"
+    assert not data(x.c.get(x.url, headers=x.a))["letter"]

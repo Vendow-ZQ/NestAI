@@ -119,6 +119,7 @@ class VisionService:
 
             self._save_debug_response(space_id, content)
 
+            fallback_used = False
             parsed = self._parse_model_response(content)
             memory_content = parsed["memory_content"]
             qa_content = parsed["qa_content"]
@@ -128,6 +129,7 @@ class VisionService:
                 print("[VisionService] Refusal persisted; using safe fallback questions")
                 memory_content = self._safe_fallback_space_summary()
                 qa_content = ""
+                fallback_used = True
                 frontend_questions = self._get_default_questions()
 
             if not self._valid_questions(frontend_questions):
@@ -136,6 +138,7 @@ class VisionService:
 
             if not self._valid_questions(frontend_questions):
                 print("[VisionService] Using fallback questions")
+                fallback_used = True
                 frontend_questions = self._get_default_questions()
 
             memory_content = memory_content or self._fallback_summary_from_response(content)
@@ -151,6 +154,7 @@ class VisionService:
                 "personality_insights": personality_insights,
                 "questions": self._normalize_questions(frontend_questions),
                 "qa_markdown": qa_content,
+                "fallback_used": fallback_used,
                 "error": None,
             }
         except Exception as e:
