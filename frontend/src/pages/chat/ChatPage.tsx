@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { BilingualTitle } from '@/components/BilingualTitle'
-import { apiUrl } from '@/lib/api'
+import { authFetch, apiUrl } from '@/lib/api'
 import { useErrorMessages } from '@/lib/error-messages'
 import { useI18n } from '@/lib/i18n'
 import { useLifestyleStore } from '@/stores/lifestyle-store'
@@ -94,7 +94,7 @@ export default function ChatPage() {
     }
 
     setLoadingAnalysis(true)
-    fetch(apiUrl(`/api/sessions/${sessionId}`))
+    authFetch(apiUrl(`/api/sessions/${sessionId}`))
       .then((res) => res.json())
       .then((res) => {
         const data = res.data

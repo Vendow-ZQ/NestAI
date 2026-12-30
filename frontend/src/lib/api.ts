@@ -50,7 +50,10 @@ export interface UserData {
   updatedAt?: string
 }
 
+export interface Job { jobId: string; status: 'running' | 'failed' | 'done'; kind: 'image' | 'letter' }
 export interface SessionData {
+  savedLevels?: Level[]
+  imageJob?: string
   sessionId: string
   spaceId: string
   userId: string
@@ -128,6 +131,7 @@ export interface NextActionData {
   costRange: string
   previewImage: string
   completed: boolean
+  progress?: string
   interventionId: string
   level: Level | string
   sceneId: string
@@ -158,7 +162,6 @@ export interface LongTermMemoryData {
   userId: string
   markdown: string
   compact: string
-  path: string
 }
 
 const DEFAULT_API_BASE_URL = import.meta.env.PROD ? 'https://nestai-74ae.onrender.com' : ''
@@ -174,35 +177,23 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
 }
 
-export function mediaUrl(url: string): string {
-  if (!url || url.startsWith('blob:') || url.startsWith('data:') || /^https?:\/\//i.test(url)) {
-    return url
+export async function authFetch(url: string, init?: RequestInit) {
+  const token = sessionStorage.getItem('nestai.token')
+  const headers = new Headers(init?.headers)
+  if (token) headers.set('Authorization', 'Bearer ' + token)
+  const res = await fetch(url, { ...init, headers })
+  if (res.status === 401 && token && token === sessionStorage.getItem('nestai.token')) {
+    sessionStorage.removeItem('nestai.token')
+    sessionStorage.removeItem('nestai.currentUser')
+    window.location.replace('/login')
   }
-  if (url.startsWith('/uploads/')) {
-    return apiUrl(url)
-  }
-  return url
-}
-
-function normalizeMediaUrls<T>(value: T): T {
-  if (typeof value === 'string') {
-    return mediaUrl(value) as T
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => normalizeMediaUrls(item)) as T
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, normalizeMediaUrls(item)]),
-    ) as T
-  }
-  return value
+  return res
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(apiUrl(path), {
+    res = await authFetch(apiUrl(path), {
       ...init,
       headers: {
         ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
@@ -225,12 +216,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('Empty response from API')
   }
 
-  return normalizeMediaUrls(payload.data)
+  return payload.data
 }
 
 export const api = {
-  loginUser(payload: { displayName: string; email?: string; avatarUrl?: string }) {
-    return request<UserData>('/api/users/login', {
+  sendCode(email: string) {
+    return request('/api/users/code', { method: 'POST', body: JSON.stringify({ email }) })
+  },
+  logout() {
+    return request('/api/users/logout', { method: 'POST' })
+  },
+  loginUser(payload: { displayName: string; email: string; code: string }) {
+    return request<UserData & { token: string }>('/api/users/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
@@ -262,33 +259,34 @@ export const api = {
     })
   },
 
-  generateLetter(
-    sessionId: string,
-    payload: {
-      selected_level: Level
-      completion_status: string
-      user_feeling: string
-      after_images?: string[]
-      unfinished_steps?: string[]
-    },
-  ) {
-    return request<{ letter: string }>(`/api/sessions/${sessionId}/letter`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
+  saveAction(sessionId: string, level: Level) {
+    return request<NextActionData>(`/api/sessions/${sessionId}/next`, {
+      method: 'POST', body: JSON.stringify({ level }),
     })
   },
 
-  generateImages(sessionId: string, level: Level = DEFAULT_LEVEL, tabs: string[] = ['render1']) {
-    return request<{
-      status: string
-      level: Level | string
-      imagePrompts: NonNullable<InterventionItem['imagePrompts']>
-      generatedImages: Record<string, string>
-      interventionPlan?: InterventionPlan
-      message: string
-    }>(`/api/sessions/${sessionId}/generate-images`, {
-      method: 'POST',
-      body: JSON.stringify({ level, tabs }),
+  submitFeedback(sessionId: string, payload: {
+    selected_level: Level; progress: string; user_feeling: string
+    after_images: string[]; unfinished_steps: string[]
+  }) {
+    return request<Job>(`/api/sessions/${sessionId}/feedback`, {
+      method: 'POST', body: JSON.stringify(payload),
+    })
+  },
+
+  async waitForJob(sessionId: string, jobId: string, signal?: AbortSignal) {
+    while (!signal?.aborted) {
+      const job = await request<Job>(`/api/sessions/${sessionId}/jobs/${jobId}`, { signal })
+      if (job.status === 'done') return
+      if (job.status === 'failed') throw new Error('Generation failed')
+      await new Promise(resolve => window.setTimeout(resolve, 2000))
+    }
+    throw new Error('Cancelled')
+  },
+
+  generateImages(sessionId: string, level: Level) {
+    return request<Job>(`/api/sessions/${sessionId}/generate-images`, {
+      method: 'POST', body: JSON.stringify({ level, tabs: ['render1'] }),
     })
   },
 

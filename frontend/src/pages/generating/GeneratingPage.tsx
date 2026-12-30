@@ -5,12 +5,10 @@ import { useUserStore } from '@/stores/user-store'
 import { useSpaceStore } from '@/stores/space-store'
 import { useLifestyleStore } from '@/stores/lifestyle-store'
 import { useInterventionStore } from '@/stores/intervention-store'
-import { useMemoryStore } from '@/stores/memory-store'
-import { useShareStore } from '@/stores/share-store'
 import { BilingualTitle } from '@/components/BilingualTitle'
 import { NobiWorking } from '@/components/NobiWorking'
 import { useErrorMessages } from '@/lib/error-messages'
-import { api, apiUrl, normalizeLevel } from '@/lib/api'
+import { api, authFetch, apiUrl, normalizeLevel } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 
 export default function GeneratingPage() {
@@ -25,9 +23,6 @@ export default function GeneratingPage() {
   const currentState = useLifestyleStore((s) => s.currentState)
   const softConstraints = useLifestyleStore((s) => s.softConstraints)
   const setCurrentPlan = useInterventionStore((s) => s.setCurrentPlan)
-  const addLetter = useMemoryStore((s) => s.addLetter)
-  const shareFeedback = useShareStore((s) => s.feedback)
-
   const type = searchParams.get('type') || 'space'
   const sceneId = searchParams.get('sceneId') || 'scene-01'
   const sessionId = searchParams.get('sessionId')
@@ -79,8 +74,9 @@ export default function GeneratingPage() {
         })
       }, stepDuration)
 
-      fetch(apiUrl(`/api/sessions/${sessionId}/analyze`), { method: 'POST' })
-        .then(() => {
+      authFetch(apiUrl(`/api/sessions/${sessionId}/analyze`), { method: 'POST' })
+        .then(res => {
+          if (!res.ok) throw new Error('Analysis failed')
           clearInterval(timer)
           navigate(`/chat?sessionId=${sessionId}`, { replace: true })
         })
@@ -88,6 +84,7 @@ export default function GeneratingPage() {
           clearInterval(timer)
           console.error('analyze 失败:', err)
           alert(errorMessages.analyzeFailed)
+          navigate('/upload', { replace: true })
         })
 
       return () => clearInterval(timer)
@@ -133,37 +130,24 @@ export default function GeneratingPage() {
         })
       }, stepDuration)
 
-      api.generateLetter(sessionId, {
-        selected_level: selectedLevel,
-        completion_status: shareFeedback?.sessionId === sessionId ? shareFeedback.completionStatus : '部分做到',
-        user_feeling: shareFeedback?.sessionId === sessionId
-          ? shareFeedback.userFeeling
-          : '我试着照着方案做了一些改变，想看看这次变化意味着什么。',
-        after_images: shareFeedback?.sessionId === sessionId ? shareFeedback.afterImages : [],
-        unfinished_steps: shareFeedback?.sessionId === sessionId ? shareFeedback.unfinishedSteps : [],
-      })
-        .then(({ letter }) => {
-          clearInterval(timer)
-          addLetter({
-            id: `letter-${sessionId}`,
-            sessionId,
-            title: '这次空间变化',
-            content: letter.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean),
-            date: new Date().toISOString().slice(0, 10),
-            lifestyleDirection: '空间行动',
-            beforeImage: '',
-            afterImage: shareFeedback?.sessionId === sessionId ? shareFeedback.afterImages[0] || '' : '',
-          })
-          navigate(`/letter?sessionId=${sessionId}`, { replace: true })
+      const jobId = searchParams.get('jobId')
+      const restore = `/share?sessionId=${sessionId}&level=${selectedLevel}&restore=1`
+      if (!jobId) {
+        clearInterval(timer)
+        navigate(restore, { replace: true })
+        return
+      }
+      const controller = new AbortController()
+      api.waitForJob(sessionId, jobId, controller.signal)
+        .then(() => {
+          if (!controller.signal.aborted) navigate(`/letter?sessionId=${sessionId}`, { replace: true })
         })
-        .catch((err) => {
-          clearInterval(timer)
-          console.error('生成信件失败:', err)
+        .catch(() => {
+          if (controller.signal.aborted) return
           alert(errorMessages.letterFailed)
-          navigate(`/share?sessionId=${sessionId}&level=${selectedLevel}`, { replace: true })
+          navigate(restore, { replace: true })
         })
-
-      return () => clearInterval(timer)
+      return () => { controller.abort(); clearInterval(timer) }
     }
 
     // intervention / letter / 无 sessionId 的 space

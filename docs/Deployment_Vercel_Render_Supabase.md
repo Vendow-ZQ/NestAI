@@ -14,7 +14,7 @@ Create a Supabase project, then create a Storage bucket named:
 nestai-uploads
 ```
 
-The bucket can be private. The FastAPI backend uses the service-role key to upload and read files, then serves them through `/uploads/...`.
+The bucket must be private. Follow [the account upgrade checklist](Account_upgrade.md) before deploying. The FastAPI backend uses the service-role key to upload and read files, then serves them through `/uploads/...`.
 
 Copy these values for Render:
 

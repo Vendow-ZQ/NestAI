@@ -71,6 +71,7 @@ export default function MePage() {
           .map(sessionToLetter)
           .filter((letter): letter is Letter => Boolean(letter))
         setDbLetters(persistedLetters)
+        useInterventionStore.getState().setNextList(data.nextActions)
       })
       .catch((err) => {
         console.error('读取我的 Letter 失败:', err)
@@ -108,6 +109,12 @@ export default function MePage() {
   return (
     <div className="nest-page-shell min-h-full overflow-hidden" style={{ maxWidth: '100vw' }}>
       <div className="nest-page-content px-5 pt-12 pb-4">
+        <button type="button" className="ml-auto text-sm" onClick={async () => {
+          try { await api.logout() } finally {
+            useUserStore.getState().clearCurrentUser()
+            window.location.replace('/login')
+          }
+        }}>{language === 'zh' ? '退出登录' : 'Sign out'}</button>
         <BilingualTitle en="ME" zh={t('meTitle')} size="lg" />
       </div>
 

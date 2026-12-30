@@ -1,3 +1,4 @@
+import { SessionImage } from '@/components/SessionImage'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -48,7 +49,7 @@ function ResultImageSlide({
       style={{ aspectRatio }}
       onClick={onOpen}
     >
-      <img
+      <SessionImage
         src={image.src}
         alt={image.label}
         className="result-image"
@@ -75,7 +76,7 @@ export default function ResultPage() {
   const initialLevel = normalizeLevel(searchParams.get('level'))
 
   const [selectedLevel, setSelectedLevel] = useState<Level>(initialLevel)
-  const [addedToNext, setAddedToNext] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [session, setSession] = useState<SessionData | null>(null)
   const [generatingImage, setGeneratingImage] = useState(false)
   const [disliking, setDisliking] = useState(false)
@@ -99,6 +100,7 @@ export default function ResultPage() {
       .getSession(sessionId)
       .then((data) => {
         setSession(data)
+        if (data.imageJob) setJobId(data.imageJob)
         const interventionPlan = data.interventionPlan
         if (interventionPlan && hasAllBudgetLevels(interventionPlan)) {
           setCurrentPlan(sessionId, interventionPlan)
@@ -113,7 +115,6 @@ export default function ResultPage() {
   const currentData = getPlanItem(livePlan, selectedLevel) ?? createEmptyItem(t)
   const beforeImage = session?.spaceAnalysis?.images?.[0] || ''
   const generatedImage = currentData.generatedImages?.render1 || currentData.afterImage || ''
-  const displayImage = generatedImage || beforeImage
   const imageLabel = generatedImage ? t('resultGeneratedImage') : t('resultUploadedImage')
   const imageSlides = generatedImage
     ? [
@@ -135,30 +136,19 @@ export default function ResultPage() {
     return () => window.clearTimeout(timer)
   }, [generatedImage, selectedLevel])
 
-  const currentInterventionId = `${sessionId || 'local'}-${selectedLevel}`
-  const isInNext = addedToNext || nextList.some((item) => {
-    if (sessionId && item.sessionId === sessionId) return true
-    return item.interventionId === currentInterventionId
-  })
+  const isInNext = session?.savedLevels?.includes(selectedLevel) ||
+    nextList.some(item => item.sessionId === sessionId && item.level === selectedLevel)
 
-  const handleAddToNext = () => {
-    if (isInNext) return
-    addToNext({
-      id: `next-${Date.now()}`,
-      title: currentData.title,
-      spaceName: t('resultFallbackSpaceName'),
-      lifestyleGoal: currentData.diagnosis,
-      firstStep: currentData.firstSteps[0] || t('resultFallbackFirstStep'),
-      estimatedTime: currentData.estimatedTime,
-      costRange: currentData.costRange,
-      previewImage: displayImage,
-      completed: false,
-      interventionId: currentInterventionId,
-      level: selectedLevel,
-      sceneId: session?.spaceId || 'scene-01',
-      sessionId: sessionId || undefined,
-    })
-    setAddedToNext(true)
+  const handleAddToNext = async () => {
+    if (!sessionId || isInNext || saving) return
+    setSaving(true)
+    try {
+      addToNext(await api.saveAction(sessionId, selectedLevel))
+    } catch {
+      alert(language === 'zh' ? '收藏失败，请重试' : 'Could not save. Try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleShare = () => {
@@ -169,39 +159,39 @@ export default function ResultPage() {
     }
   }
 
+  const [jobId, setJobId] = useState<string>()
+  useEffect(() => {
+    if (!sessionId || !jobId) return
+    const controller = new AbortController()
+    setGeneratingImage(true)
+    api.waitForJob(sessionId, jobId, controller.signal)
+      .then(() => api.getSession(sessionId))
+      .then(data => {
+        if (controller.signal.aborted) return
+        setSession(data)
+        if (data.interventionPlan) setCurrentPlan(sessionId, data.interventionPlan)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) alert(t('resultGenerateImageFailed'))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setGeneratingImage(false)
+          setJobId(undefined)
+        }
+      })
+    return () => controller.abort()
+  }, [jobId, sessionId, setCurrentPlan, t])
+
   const handleGenerateImage = async () => {
     if (!sessionId || generatingImage) return
-
     setGeneratingImage(true)
     try {
-      const result = await api.generateImages(sessionId, selectedLevel, ['render1'])
-      if (result.status !== 'generated' || !result.generatedImages?.render1) {
-        throw new Error(result.message || 'Image generation returned no image.')
-      }
-
-      const sourcePlan = result.interventionPlan || livePlan
-      if (sourcePlan) {
-        const sourceItem = getPlanItem(sourcePlan, selectedLevel) || currentData
-        const patchedPlan = {
-          ...sourcePlan,
-          [selectedLevel]: {
-            ...sourceItem,
-            level: selectedLevel,
-            generatedImages: {
-              ...(sourceItem.generatedImages || {}),
-              ...result.generatedImages,
-            },
-            afterImage: result.generatedImages.render1,
-          },
-        }
-        setCurrentPlan(sessionId, patchedPlan)
-        setSession((prev) => (prev ? { ...prev, interventionPlan: patchedPlan } : prev))
-      }
-    } catch (err) {
-      console.error('生成改造图失败:', err)
-      alert(err instanceof Error ? err.message : t('resultGenerateImageFailed'))
-    } finally {
+      const job = await api.generateImages(sessionId, selectedLevel)
+      setJobId(job.jobId)
+    } catch {
       setGeneratingImage(false)
+      alert(t('resultGenerateImageFailed'))
     }
   }
 
@@ -356,6 +346,7 @@ export default function ResultPage() {
               <button
                 type="button"
                 className="ios-primary-button w-full rounded-full py-4 flex items-center justify-center cursor-pointer"
+                disabled={saving || !sessionId}
                 onClick={handleAddToNext}
               >
                 <span className="text-white text-lg font-semibold">Let&apos;s do it!</span>

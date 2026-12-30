@@ -52,7 +52,7 @@ class VisionService:
         content, _mime_type = get_storage_service().read_bytes(image_path)
         return base64.b64encode(content).decode("utf-8")
 
-    async def analyze_space_image(
+    def analyze_space_image(
         self,
         image_urls: List[str],
         space_id: str,

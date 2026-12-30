@@ -12,6 +12,7 @@ export interface NextAction {
   costRange: string
   previewImage: string
   completed: boolean
+  progress?: string
   interventionId: string
   level: string
   sceneId: string

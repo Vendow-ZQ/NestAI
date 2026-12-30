@@ -12,28 +12,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).parent.parent.parent  # backend directory
 ENV_PATH = BASE_DIR / ".env"
 
-print(f"[Config] Looking for .env at: {ENV_PATH}")
-print(f"[Config] BASE_DIR exists: {BASE_DIR.exists()}, is_dir: {BASE_DIR.is_dir()}")
-print(f"[Config] Current working directory: {os.getcwd()}")
-
-import sys
-
-if ENV_PATH.exists():
-    load_dotenv(dotenv_path=ENV_PATH, override=True)
-    sys.stderr.write(f"[Config] Loaded .env from: {ENV_PATH}\n")
-    sys.stderr.flush()
-    # Debug: print first few chars of API key to verify it's loaded
-    test_key = os.getenv("OPENAI_API_KEY", "NOT_FOUND")
-    if test_key != "NOT_FOUND":
-        sys.stderr.write(f"[Config] OPENAI_API_KEY found: {test_key[:10]}...\n")
-    else:
-        sys.stderr.write(f"[Config] OPENAI_API_KEY not found in .env\n")
-    sys.stderr.flush()
-else:
-    load_dotenv()  # 尝试默认位置
-    sys.stderr.write(f"[Config] Warning: .env not found at {ENV_PATH}, trying default location\n")
-    sys.stderr.write(f"[Config] Files in BASE_DIR: {list(BASE_DIR.glob('*.env'))}\n")
-    sys.stderr.flush()
+load_dotenv(dotenv_path=ENV_PATH)
 
 
 class LLMConfig(BaseSettings):
@@ -59,6 +38,7 @@ class Settings(BaseSettings):
     max_upload_size: int = 52428850  # 50MB
     public_base_url: str = ""
     storage_backend: str = "auto"
+    supabase_publishable_key: str = ""
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     supabase_storage_bucket: str = "nestai-uploads"

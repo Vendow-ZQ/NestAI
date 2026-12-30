@@ -4,6 +4,8 @@ import json
 import uuid
 from typing import List, Optional
 
+from app.core.auth import identity, check_owner
+from app.api.media import owned_uploads
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -16,7 +18,7 @@ router = APIRouter(prefix="/api/spaces", tags=["spaces"])
 
 class CreateSpaceRequest(BaseModel):
     images: List[str]
-    userId: Optional[str] = "dev_user"
+    userId: Optional[str] = None
     name: Optional[str] = None
 
 
@@ -38,14 +40,16 @@ def serialize_space(space: SpaceModel) -> dict:
 
 @router.post("", include_in_schema=False)
 @router.post("/")
-async def create_space(req: CreateSpaceRequest, db: Session = Depends(get_db)):
+def create_space(req: CreateSpaceRequest, uid: str = Depends(identity), db: Session = Depends(get_db)):
     """Create a persisted space record after image upload."""
+    check_owner(uid, req.userId)
+    owned_uploads(db, uid, req.images)
     try:
         memory_service = MemoryService(db)
         space = memory_service.create_space(
             space_id=str(uuid.uuid4()),
             images=req.images,
-            user_id=req.userId or "dev_user",
+            user_id=uid,
             name=req.name,
         )
 
@@ -58,7 +62,7 @@ async def create_space(req: CreateSpaceRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/{space_id}")
-async def get_space(space_id: str, db: Session = Depends(get_db)):
+def get_space(space_id: str, uid: str = Depends(identity), db: Session = Depends(get_db)):
     """Get one persisted space."""
     memory_service = MemoryService(db)
     space = memory_service.get_space(space_id)
@@ -73,10 +77,10 @@ async def get_space(space_id: str, db: Session = Depends(get_db)):
 
 @router.get("", include_in_schema=False)
 @router.get("/")
-async def list_spaces(userId: Optional[str] = "dev_user", db: Session = Depends(get_db)):
+def list_spaces(userId: Optional[str] = None, uid: str = Depends(identity), db: Session = Depends(get_db)):
     """List spaces for a user."""
     memory_service = MemoryService(db)
-    spaces = memory_service.list_spaces(userId or "dev_user")
+    spaces = memory_service.list_spaces(uid)
 
     return JSONResponse({
         "success": True,

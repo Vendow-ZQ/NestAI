@@ -56,7 +56,7 @@ class WorkflowService:
             "long_term_context": long_term_context,
         }
 
-    async def run_intervention_generation(
+    def run_intervention_generation(
         self,
         session_id: str,
         aspiration: List[str],
@@ -88,6 +88,9 @@ class WorkflowService:
             "selected_level": DEFAULT_LEVEL,
         }
 
+        # Keep the connection pool available while the model is running.
+        run_id = run.id
+        self.memory_service.db.rollback()
         result = self.intervention_graph.invoke(state)
         plan = result.get("intervention_plan") or {}
 
@@ -101,7 +104,7 @@ class WorkflowService:
             self.memory_service.update_session_status(session_id, "generated")
 
         self.memory_service.finish_workflow_run(
-            run.id,
+            run_id,
             {"intervention_plan": plan, "stage": result.get("stage")},
             result.get("error"),
         )
@@ -111,7 +114,7 @@ class WorkflowService:
             "error": result.get("error"),
         }
 
-    async def run_image_prompt_generation(self, session_id: str, selected_level: str = DEFAULT_LEVEL) -> Dict[str, Any]:
+    def run_image_prompt_generation(self, session_id: str, selected_level: str = DEFAULT_LEVEL) -> Dict[str, Any]:
         """Ensure prompts exist for one intervention level."""
         selected_level = normalize_level(selected_level)
         context = self._session_context(session_id)
@@ -131,6 +134,9 @@ class WorkflowService:
             "selected_level": selected_level,
         }
 
+        # Keep the connection pool available while the model is running.
+        run_id = run.id
+        self.memory_service.db.rollback()
         result = self.image_prompt_graph.invoke(state)
         plan = result.get("intervention_plan") or context["intervention_plan"]
         prompts = result.get("image_prompts") or {}
@@ -139,7 +145,7 @@ class WorkflowService:
             self.memory_service.update_session_field(session_id, "intervention_plan", plan)
 
         self.memory_service.finish_workflow_run(
-            run.id,
+            run_id,
             {"image_prompts": prompts, "stage": result.get("stage")},
             result.get("error"),
         )
@@ -150,13 +156,13 @@ class WorkflowService:
             "error": result.get("error"),
         }
 
-    async def run_image_generation(
+    def run_image_generation(
         self,
         session_id: str,
         selected_level: str = DEFAULT_LEVEL,
         tabs: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """Generate real intervention images and persist them into the plan."""
+        """Generate previews. The job worker commits images and ownership together."""
         selected_level = normalize_level(selected_level)
         context = self._session_context(session_id)
         tabs = tabs or ["render1"]
@@ -178,16 +184,16 @@ class WorkflowService:
             "image_tabs": tabs,
         }
 
+        # Keep the connection pool available while the model is running.
+        run_id = run.id
+        self.memory_service.db.rollback()
         result = self.image_generation_graph.invoke(state)
         plan = result.get("intervention_plan") or context["intervention_plan"]
         generated = result.get("generated_images") or {}
         prompts = result.get("image_prompts") or {}
 
-        if plan:
-            self.memory_service.update_session_field(session_id, "intervention_plan", plan)
-
         self.memory_service.finish_workflow_run(
-            run.id,
+            run_id,
             {
                 "image_prompts": prompts,
                 "generated_images": generated,
@@ -203,7 +209,7 @@ class WorkflowService:
             "error": result.get("error"),
         }
 
-    async def run_letter_generation(
+    def run_letter_generation(
         self,
         session_id: str,
         selected_level: str,
@@ -235,27 +241,21 @@ class WorkflowService:
             "user_feeling": user_feeling,
         }
 
+        # Keep the connection pool available while the model is running.
+        run_id = run.id
+        self.memory_service.db.rollback()
         result = self.letter_graph.invoke(state)
         letter = result.get("farewell_letter") or ""
 
-        if letter:
-            self.memory_service.update_session_field(session_id, "letter_content", letter)
-            self.memory_service.update_session_status(session_id, "letter_done")
-
         memory_update = result.get("memory_update")
-        if memory_update:
-            self.memory_service.update_long_term_memory(
-                context["memory"].user_id,
-                intervention_summary=json.dumps(memory_update, ensure_ascii=False),
-            )
-
         self.memory_service.finish_workflow_run(
-            run.id,
+            run_id,
             {"farewell_letter": letter, "memory_update": memory_update, "stage": result.get("stage")},
             result.get("error"),
         )
 
         return {
+            "memory_update": memory_update,
             "farewell_letter": letter,
             "error": result.get("error"),
         }

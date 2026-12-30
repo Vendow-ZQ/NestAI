@@ -1,3 +1,5 @@
+import { ImageLightbox } from '@/components/ImageLightbox'
+import { SessionImage } from '@/components/SessionImage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -16,6 +18,7 @@ export default function GrowPage() {
   const { t } = useI18n()
   const currentUser = useUserStore((s) => s.currentUser)
   const [feed, setFeed] = useState<FeedItemData[]>([])
+  const [preview, setPreview] = useState<FeedItemData>()
   const [loading, setLoading] = useState(true)
   const [showTopButton, setShowTopButton] = useState(false)
   const [leavingToUpload, setLeavingToUpload] = useState(false)
@@ -175,6 +178,7 @@ export default function GrowPage() {
   }, [feed.length, scheduleFeedFocus, snapToNearestFeedCard])
 
   const openFeedItem = (item: FeedItemData) => {
+    if (!item.sessionId) setPreview(item)
     if (item.sessionId) {
       navigate(`/result?sessionId=${item.sessionId}&source=grow&feedId=${encodeURIComponent(item.id)}`)
     }
@@ -278,7 +282,7 @@ export default function GrowPage() {
                   <div className="flex items-center gap-3 px-4 pt-4 pb-3 relative z-10">
                     <div className="feed-avatar flex items-center justify-center overflow-hidden">
                       {item.userAvatar ? (
-                        <img src={item.userAvatar} alt={item.userName || 'User'} className="h-full w-full object-cover" />
+                        <SessionImage src={item.userAvatar} alt={item.userName || 'User'} className="h-full w-full object-cover" />
                       ) : (
                         <span className="text-xs font-semibold text-[#6e6e73]">{(item.userName || 'U').slice(0, 1)}</span>
                       )}
@@ -291,7 +295,7 @@ export default function GrowPage() {
 
                   <div className="feed-image-stage">
                     {item.image ? (
-                      <img src={item.image} alt={item.title} className="feed-image w-full h-64 object-cover bg-[#f2f2f7]" />
+                      <SessionImage src={item.image} alt={item.title} className="feed-image w-full h-64 object-cover bg-[#f2f2f7]" />
                     ) : (
                       <PlaceholderImage label={item.title} className="feed-image w-full h-64" />
                     )}
@@ -325,6 +329,7 @@ export default function GrowPage() {
       >
         <ArrowUp size={20} strokeWidth={2.25} />
       </button>
+      {preview && <ImageLightbox src={preview.image} alt={preview.title} onClose={() => setPreview(undefined)} />}
     </div>
   )
 }

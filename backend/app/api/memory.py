@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from app.core.auth import identity
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -12,14 +13,13 @@ router = APIRouter(prefix="/api/memory", tags=["memory"])
 
 
 @router.get("/long-term")
-async def get_long_term_memory(userId: Optional[str] = "dev_user", db: Session = Depends(get_db)):
+def get_long_term_memory(userId: Optional[str] = None, uid: str = Depends(identity), db: Session = Depends(get_db)):
     """Return the Markdown long-term memory and the compact prompt version."""
     try:
         memory_service = MemoryService(db)
-        user_id = userId or "dev_user"
+        user_id = uid
         markdown = memory_service.get_long_term_memory_markdown(user_id)
         compact = memory_service.get_compact_long_term_memory(user_id)
-        path = memory_service.get_long_term_memory_path(user_id)
 
         return JSONResponse({
             "success": True,
@@ -27,7 +27,6 @@ async def get_long_term_memory(userId: Optional[str] = "dev_user", db: Session =
                 "userId": user_id,
                 "markdown": markdown,
                 "compact": compact,
-                "path": str(path),
             },
         })
     except Exception as e:

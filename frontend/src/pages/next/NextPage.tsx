@@ -1,3 +1,4 @@
+import { SessionImage } from '@/components/SessionImage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -8,7 +9,7 @@ import { useI18n } from '@/lib/i18n'
 import { useInterventionStore } from '@/stores/intervention-store'
 import { useUserStore } from '@/stores/user-store'
 
-const DELETED_NEXT_KEY = 'nestai.deletedNextIds'
+
 const LONG_PRESS_MS = 360
 const DELETE_DISTANCE = 128
 
@@ -22,31 +23,13 @@ type DragState = {
   dragging: boolean
 }
 
-function deletedNextKey(userId = 'dev_user') {
-  return `${DELETED_NEXT_KEY}.${userId}`
-}
-
-function readDeletedNextIds(userId = 'dev_user') {
-  try {
-    return new Set(JSON.parse(window.localStorage.getItem(deletedNextKey(userId)) || '[]') as string[])
-  } catch {
-    return new Set<string>()
-  }
-}
-
-function writeDeletedNextId(id: string, userId = 'dev_user') {
-  const ids = readDeletedNextIds(userId)
-  ids.add(id)
-  window.localStorage.setItem(deletedNextKey(userId), JSON.stringify(Array.from(ids)))
-}
-
 function isInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest('button, a, input, textarea, select, label'))
 }
 
 export default function NextPage() {
   const navigate = useNavigate()
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const currentUser = useUserStore((s) => s.currentUser)
   const nextList = useInterventionStore((s) => s.nextList)
   const setNextList = useInterventionStore((s) => s.setNextList)
@@ -69,8 +52,7 @@ export default function NextPage() {
     api
       .listSessions(currentUser.id)
       .then((data) => {
-        const deletedIds = readDeletedNextIds(currentUser.id)
-        setNextList(data.nextActions.filter((item) => !deletedIds.has(item.id)))
+        setNextList(data.nextActions)
       })
       .catch((err) => {
         console.error('读取 Next 数据失败:', err)
@@ -94,20 +76,23 @@ export default function NextPage() {
     card.dataset.deleteReady = 'false'
   }, [])
 
-  const deleteNextCard = useCallback((id: string, index: number) => {
+  const deleteNextCard = useCallback(async (id: string, index: number) => {
     const card = cardRefs.current[index]
     const item = nextList.find((next) => next.id === id)
-    writeDeletedNextId(id, currentUser?.id)
     if (item) {
-      void api.dismissNextAction({
-        user_id: currentUser?.id,
-        next_action_id: item.id,
-        session_id: item.sessionId,
-        intervention_id: item.interventionId,
-        reason: 'dismissed',
-      }).catch((err) => {
-        console.error('同步删除 Next 失败:', err)
-      })
+      try {
+        await api.dismissNextAction({
+          user_id: currentUser?.id,
+          next_action_id: item.id,
+          session_id: item.sessionId,
+          intervention_id: item.interventionId,
+          reason: 'dismissed',
+        })
+      } catch {
+        resetDragCard(index)
+        alert(pick({ zh: '删除失败，请重试', en: 'Could not remove. Try again.' }))
+        return
+      }
     }
     suppressClickRef.current = true
     setDeletingIds((current) => new Set(current).add(id))
@@ -129,7 +114,7 @@ export default function NextPage() {
         suppressClickRef.current = false
       }, 80)
     }, 220)
-  }, [currentUser?.id, nextList, removeFromNext])
+  }, [currentUser?.id, nextList, removeFromNext, resetDragCard, pick])
 
   const handlePointerDown = useCallback((event: React.PointerEvent<HTMLElement>, id: string, index: number) => {
     if (event.button !== 0) return
@@ -391,7 +376,7 @@ export default function NextPage() {
                   onClick={() => openResult(item.sessionId, item.sceneId, item.level)}
                 >
                   {item.previewImage ? (
-                    <img src={item.previewImage} alt={item.title} className="next-card-image w-full h-full object-cover" />
+                    <SessionImage src={item.previewImage} alt={item.title} className="next-card-image w-full h-full object-cover" />
                   ) : (
                     <PlaceholderImage label={item.title} className="next-card-image w-full h-full" />
                   )}
@@ -424,7 +409,11 @@ export default function NextPage() {
                       className="nest-pill-button flex-1 py-2.5 flex items-center justify-center cursor-pointer"
                       onClick={() => navigate(item.sessionId ? `/share?sessionId=${item.sessionId}&level=${item.level}` : '/share')}
                     >
-                      <span className="text-sm font-semibold">Done</span>
+                      <span className="text-sm font-semibold">{item.completed ? pick({ zh: '已完成', en: 'Completed' }) :
+                        item.progress === 'partial' ? pick({ zh: '部分完成', en: 'Partially done' }) :
+                        item.progress === 'abandoned' ? pick({ zh: '已放弃', en: 'Abandoned' }) :
+                        item.progress === 'not_started' ? pick({ zh: '尚未开始', en: 'Not started' }) :
+                        pick({ zh: '记录进度', en: 'Update progress' })}</span>
                     </button>
                   </div>
                 </div>

@@ -67,3 +67,6 @@ tmp/
 # Key
 # key/
 server/minio.exe
+
+.venv/
+.env.local

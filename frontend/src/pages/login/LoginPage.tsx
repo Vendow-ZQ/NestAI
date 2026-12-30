@@ -9,10 +9,12 @@ import { useUserStore } from '@/stores/user-store'
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const setCurrentUser = useUserStore((s) => s.setCurrentUser)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -24,10 +26,17 @@ export default function LoginPage() {
     setSubmitting(true)
     setError('')
     try {
+      if (!sent) {
+        await api.sendCode(email.trim())
+        setSent(true)
+        return
+      }
       const user = await api.loginUser({
         displayName: name,
-        email: email.trim() || undefined,
+        email: email.trim(), code: code.trim(),
       })
+      window.sessionStorage.setItem('nestai.token', user.token)
+      window.localStorage.removeItem('nestai.currentUser')
       setCurrentUser({
         id: user.id,
         displayName: user.displayName,
@@ -76,13 +85,21 @@ export default function LoginPage() {
           <input
             className="login-input"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            type="email" required onChange={(event) => { setEmail(event.target.value); setSent(false); setCode('') }}
             placeholder={t('loginEmailPlaceholder')}
             autoComplete="email"
             inputMode="email"
           />
         </label>
 
+        {sent && <label className="block mt-3">
+          <span className="nest-section-label">{pick({ zh: '邮箱验证码', en: 'Email code' })}</span>
+          <input className="login-input" value={code} required pattern="[0-9]{6,10}" inputMode="numeric"
+            autoComplete="one-time-code" onChange={e => setCode(e.target.value)} />
+          <button type="button" className="text-xs" onClick={() => { setSent(false); setCode('') }}>
+            {pick({ zh: '重新获取验证码', en: 'Request a new code' })}
+          </button>
+        </label>}
         {error && <span className="block text-xs text-[#ff3b30] mt-3">{error}</span>}
 
         <button
@@ -91,7 +108,7 @@ export default function LoginPage() {
           disabled={!displayName.trim() || submitting}
         >
           <span className="text-white text-[16px] font-semibold">
-            {submitting ? t('loginSubmitting') : t('loginSubmit')}
+            {submitting ? t('loginSubmitting') : sent ? t('loginSubmit') : pick({ zh: '发送验证码', en: 'Send code' })}
           </span>
         </button>
       </form>
