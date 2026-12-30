@@ -58,7 +58,11 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     verified = result.get("user") or {}
     if not verified.get("email_confirmed_at") or (verified.get("email") or "").lower() != email:
         raise HTTPException(401, "Unverified email")
-    user = MemoryService(db).upsert_user(display_name=req.displayName, email=email)
+    return start_session(db, req.displayName, email)
+
+
+def start_session(db: Session, display_name: str, email: str):
+    user = MemoryService(db).upsert_user(display_name=display_name, email=email)
     token = secrets.token_urlsafe(32)
     db.query(LoginSession).filter_by(user_id=user.id).filter(LoginSession.expires_at <= datetime.utcnow()).delete()
     db.add(LoginSession(token_hash=digest(token), user_id=user.id,

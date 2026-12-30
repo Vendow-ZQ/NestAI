@@ -125,7 +125,9 @@ def test_actions_and_progress(ctx, monkeypatch):
     assert submit() == job and len(calls) == 1
     assert data(x.c.get(x.url, headers=x.a))["feedback"]["user_feeling"] == "real"
     assert not actions()[0]["completed"]
-    assert data(x.c.get("/api/memory/long-term", headers=x.a))["markdown"].count("real") == 1
+    with m.SessionLocal() as db:
+        assert m.MemoryService(db).get_long_term_memory(x.uid).intervention_history.count("real") == 1
+    assert "markdown" not in data(x.c.get("/api/memory/long-term", headers=x.a))
     payload["progress"] = "completed"
     assert x.c.post(x.url+"/feedback", headers=x.a, json=payload).status_code == 422
     payload["unfinished_steps"] = []
@@ -184,7 +186,9 @@ def test_graph_letter_and_failed_retry(ctx, monkeypatch):
     assert data(x.c.get(x.url, headers=x.a))["letter"] == "Verified graph letter"
     assert data(x.c.post(x.url+"/feedback", headers=x.a, json=payload))["jobId"] == job
     assert len(calls) == 1
-    assert data(x.c.get("/api/memory/long-term", headers=x.a))["markdown"].count("good") == 1
+    with m.SessionLocal() as db:
+        assert m.MemoryService(db).get_long_term_memory(x.uid).intervention_history.count("good") == 1
+    assert "markdown" not in data(x.c.get("/api/memory/long-term", headers=x.a))
 
 
 def test_reviewed_legacy_import(ctx):
@@ -262,3 +266,64 @@ def test_preview_does_not_accept_fallback_letter(ctx, monkeypatch):
     job = data(x.c.post(x.url+"/feedback", headers=x.a, json=payload))
     assert data(x.c.get(x.url+"/jobs/"+job["jobId"], headers=x.a))["status"] == "failed"
     assert not data(x.c.get(x.url, headers=x.a))["letter"]
+
+
+def test_local_login_is_opt_in(client, monkeypatch):
+    from local import local_app
+
+    path = "/api/dev/local-session"
+    assert client.post(path, json={}).status_code == 404
+    if users.get_settings().is_pull_request:
+        with pytest.raises(RuntimeError):
+            local_app()
+        return
+    with TestClient(local_app(), base_url="http://localhost:8000") as dev:
+        assert dev.get(path).json()["local"]
+        assert dev.post(path, json={}, headers={"Origin": "https://example.org"}).status_code == 403
+    monkeypatch.setattr(users.get_settings(), "app_env", "production")
+    with pytest.raises(RuntimeError):
+        local_app()
+
+
+def test_confirmed_preferences(ctx):
+    x = ctx
+    path = "/api/memory/long-term"
+    def put(book):
+        return x.c.put(path, headers=x.a, json=book)
+    def prompt(space):
+        with m.SessionLocal() as db:
+            return m.MemoryService(db).get_compact_long_term_memory(x.uid, space_id=space)
+
+    note = {"kind":"keep", "text":"Keep bear", "scope": x.space}
+    book = data(put({"notes":[note]}))
+    assert "Keep bear" in prompt(x.space) and not prompt("elsewhere")
+    assert data(x.c.get(path, headers=x.b))["notes"] == []
+    paused = data(put({**book, "paused":True}))
+    assert not prompt(x.space)
+    data(put({**paused, "paused":False, "notes":[]}))
+    assert put(book).status_code == 409
+    assert not prompt(x.space)
+
+
+def test_offline_plan_and_private_attempt(ctx, monkeypatch):
+    from app.workflows import nodes
+
+    def offline():
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(nodes.llm_manager, "get_model", offline)
+    x = ctx
+    req = {"aspiration": [], "current_state": [], "constraints": {"language": "en"}}
+    response = x.c.post(x.url + "/intervention", headers=x.a, json=req)
+    if users.get_settings().is_pull_request:
+        assert response.status_code == 502
+        return
+    plan = data(response)["interventionPlan"]
+    assert plan["standard_budget"]["generic"] and "spot" in plan["standard_budget"]["title"]
+    item = data(x.c.post(x.url+"/next", headers=x.a, json={"level":"standard_budget"}))
+    assert not item["lifestyleGoal"]
+    path = "/api/memory/long-term"
+    payload = {"attempts": {item["id"]: {"stage": "trying", "day": "2026-12-30"}}}
+    data(x.c.put(path, headers=x.a, json=payload))
+    assert data(x.c.get(path, headers=x.a))["attempts"][item["id"]]["stage"] == "trying"
+    assert not data(x.c.put(path, headers=x.b, json=payload))["attempts"]

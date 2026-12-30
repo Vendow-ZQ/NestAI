@@ -15,7 +15,15 @@ import { LanguageToggle } from '@/components/LanguageToggle'
 
 function RequireUser({ children }: { children: JSX.Element }) {
   const currentUser = useUserStore((s) => s.currentUser)
-  if (!currentUser) {
+  const page = useLocation()
+  if (
+    !currentUser &&
+    !(
+      import.meta.env.DEV &&
+      page.search === '?demo=1' &&
+      ['/grow', '/next', '/me'].includes(page.pathname)
+    )
+  ) {
     return <Navigate to="/login" replace />
   }
   return children
@@ -29,18 +37,81 @@ function AppShell() {
   return (
     <div className="app-device">
       <div className={`relative min-h-screen bg-background app-page ${onLoginPage ? '' : 'pb-[74px]'}`}>
-        <Routes>
+        <Routes key={location.search === '?demo=1' ? 'story' : 'personal'}>
           <Route path="/" element={<Navigate to={currentUser ? '/grow' : '/login'} replace />} />
           <Route path="/login" element={currentUser ? <Navigate to="/grow" replace /> : <LoginPage />} />
-          <Route path="/grow" element={<RequireUser><GrowPage /></RequireUser>} />
-          <Route path="/next" element={<RequireUser><NextPage /></RequireUser>} />
-          <Route path="/me" element={<RequireUser><MePage /></RequireUser>} />
-          <Route path="/upload" element={<RequireUser><UploadPage /></RequireUser>} />
-          <Route path="/chat" element={<RequireUser><ChatPage /></RequireUser>} />
-          <Route path="/generating" element={<RequireUser><GeneratingPage /></RequireUser>} />
-          <Route path="/result" element={<RequireUser><ResultPage /></RequireUser>} />
-          <Route path="/share" element={<RequireUser><SharePage /></RequireUser>} />
-          <Route path="/letter" element={<RequireUser><LetterPage /></RequireUser>} />
+          <Route
+            path="/grow"
+            element={
+              <RequireUser>
+                <GrowPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/next"
+            element={
+              <RequireUser>
+                <NextPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/me"
+            element={
+              <RequireUser>
+                <MePage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/upload"
+            element={
+              <RequireUser>
+                <UploadPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/chat"
+            element={
+              <RequireUser>
+                <ChatPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/generating"
+            element={
+              <RequireUser>
+                <GeneratingPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/result"
+            element={
+              <RequireUser>
+                <ResultPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/share"
+            element={
+              <RequireUser>
+                <SharePage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/letter"
+            element={
+              <RequireUser>
+                <LetterPage />
+              </RequireUser>
+            }
+          />
         </Routes>
       </div>
       <LanguageToggle />

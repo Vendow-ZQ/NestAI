@@ -56,6 +56,23 @@ pnpm install
 python -m pip install -r backend/requirements.txt
 ```
 
+### 本地免邮箱体验
+
+在开发环境使用本地 SQLite 和本地文件存储，留空 Supabase 配置。用安装了后端依赖的 Python 启动，另开一个终端启动前端。以下命令均从项目根目录开始。
+
+```bash
+# 终端一
+cd backend && python local.py
+# 终端二
+cd frontend && npm run dev -- --host 127.0.0.1 --port 5197 --strictPort
+```
+
+打开 [本地应用](http://127.0.0.1:5197) 使用本地登录，也可查看[示例空间](http://127.0.0.1:5197/grow?demo=1)。常规后端启动方式不提供本地登录。真实模型生成仍需配置有效密钥。
+
+参阅 [1.1 产品需求](docs/NestAI_PRD_v1.1.md) 和[交互设计稿](docs/NestAI_v1.1_preview.html)。
+
+### 邮箱登录与模型配置
+
 创建后端环境变量文件：
 
 ```bash

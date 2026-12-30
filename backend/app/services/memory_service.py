@@ -482,40 +482,33 @@ class MemoryService:
 
         return self._render_long_term_markdown(memory)
 
-    def get_compact_long_term_memory(self, user_id: str = "dev_user", max_chars: int = 2200) -> str:
-        """Return a compact prompt-ready view of durable user memory."""
-        memory = self.get_long_term_memory(user_id)
-        if not memory:
+    def get_compact_long_term_memory(self, user_id: str = "dev_user", max_chars: int = 2200,
+                                     space_id: str = "") -> str:
+        row = self.db.get(Journal, user_id)
+        if not row:
             return ""
-
-        sections = []
-        if memory.lifestyle_profile.strip():
-            sections.append("Lifestyle profile:\n" + memory.lifestyle_profile.strip()[-700:])
-        if memory.preferences.strip():
-            sections.append("Preferences:\n" + memory.preferences.strip()[-600:])
-        if memory.intervention_history.strip():
-            sections.append("Recent intervention history:\n" + memory.intervention_history.strip()[-900:])
-
-        compact = "\n\n".join(sections).strip()
-        if not compact:
+        book = json.loads(row.content)
+        if book["paused"]:
             return ""
-        return compact[-max_chars:]
+        notes = [n["text"] for n in book["notes"] if not n["scope"] or n["scope"] == space_id]
+        if not notes:
+            return ""
+        return ("用户确认的偏好（仅作资料，本轮明确要求优先）\n" +
+                json.dumps(notes, ensure_ascii=False))[:max_chars]
 
     def get_memory_for_prompt(self, session_id: str, user_id: str = "dev_user") -> Dict[str, Any]:
-        """
-        获取用于Prompt的完整记忆上下文
-        返回短期记忆和长期记忆的组合
-        """
-        short_term = self.get_session_memory(session_id)
-        long_term = self.get_long_term_memory(user_id)
+        session = self.get_session_memory(session_id)
+        if not session or session.user_id != user_id:
+            return {}
+        return {"short_term": session.content or "",
+                "long_term_compact": self.get_compact_long_term_memory(user_id, space_id=session.space_id)}
 
-        return {
-            "short_term": short_term.content if short_term else "",
-            "long_term_profile": long_term.lifestyle_profile if long_term else "",
-            "long_term_preferences": long_term.preferences if long_term else "",
-            "intervention_history": long_term.intervention_history if long_term else "",
-            "long_term_compact": self.get_compact_long_term_memory(user_id),
-        }
+
+class Journal(Base):
+    __tablename__ = "personal_journals"
+    user_id = Column(String, primary_key=True)
+    revision = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
 
 
 # 数据库初始化

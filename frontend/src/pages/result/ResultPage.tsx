@@ -84,7 +84,6 @@ export default function ResultPage() {
   const imageScrollerRef = useRef<HTMLDivElement | null>(null)
 
   const addToNext = useInterventionStore((s) => s.addToNext)
-  const nextList = useInterventionStore((s) => s.nextList)
   const currentPlan = useInterventionStore((s) => s.currentPlan)
   const currentSessionId = useInterventionStore((s) => s.currentSessionId)
   const setCurrentPlan = useInterventionStore((s) => s.setCurrentPlan)
@@ -136,14 +135,14 @@ export default function ResultPage() {
     return () => window.clearTimeout(timer)
   }, [generatedImage, selectedLevel])
 
-  const isInNext = session?.savedLevels?.includes(selectedLevel) ||
-    nextList.some(item => item.sessionId === sessionId && item.level === selectedLevel)
+  const isInNext = session?.savedLevels?.includes(selectedLevel)
 
   const handleAddToNext = async () => {
     if (!sessionId || isInNext || saving) return
     setSaving(true)
     try {
       addToNext(await api.saveAction(sessionId, selectedLevel))
+      navigate('/next')
     } catch {
       alert(language === 'zh' ? '收藏失败，请重试' : 'Could not save. Try again.')
     } finally {
@@ -246,7 +245,8 @@ export default function ResultPage() {
               <span className="block text-[17px] font-semibold text-ink">{currentData.title}</span>
               <span className="block text-sm text-[#6e6e73] mt-1">{imageLabel}</span>
 
-              {!currentData.generatedImages?.render1 && sessionId && (
+              {currentData.generic && <p className="mt-2 text-sm">{language==='zh'?'通用建议 · 未使用 AI 生成':'General idea · Not AI-generated'}</p>}
+              {!currentData.generic && !currentData.generatedImages?.render1 && sessionId && (
                 <button
                   type="button"
                   className="nest-pill-button w-full py-3 mt-3 flex items-center justify-center cursor-pointer disabled:opacity-60"
@@ -349,7 +349,7 @@ export default function ResultPage() {
                 disabled={saving || !sessionId}
                 onClick={handleAddToNext}
               >
-                <span className="text-white text-lg font-semibold">Let&apos;s do it!</span>
+                <span className="text-white text-lg font-semibold">{language==='zh'?'留到下一步':'Save to Next'}</span>
               </button>
             ) : (
               <button
@@ -358,11 +358,11 @@ export default function ResultPage() {
                 style={{ backgroundColor: '#34c759', boxShadow: '0 12px 28px rgba(52, 199, 89, 0.2)' }}
                 onClick={handleShare}
               >
-                <span className="text-white text-lg font-semibold">Done</span>
+                <span className="text-white text-lg font-semibold">{language==='zh'?'记录进度':'Share progress'}</span>
               </button>
             )}
             <span className="block text-center text-xs text-[#8e8e93] mt-2">
-              {source === 'grow' && feedId ? t('resultDislikeHint') : 'Tonight, try.'}
+              {source === 'grow' && feedId ? t('resultDislikeHint') : ''}
             </span>
           </div>
         </div>

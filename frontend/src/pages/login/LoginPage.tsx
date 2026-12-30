@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { BilingualTitle } from '@/components/BilingualTitle'
@@ -18,20 +18,28 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const handleSubmit = async (event: FormEvent) => {
+  const [localAvailable, setLocalAvailable] = useState(false)
+  useEffect(() => {
+    if (import.meta.env.DEV && window.location.origin === 'http://127.0.0.1:5197') {
+      fetch('/api/dev/local-session').then(res => res.json())
+        .then(data => setLocalAvailable(data.local === true)).catch(() => {})
+    }
+  }, [])
+
+  const handleSubmit = async (event: FormEvent, local = false) => {
     event.preventDefault()
-    const name = displayName.trim()
+    const name = displayName.trim() || (local ? 'Nobi' : '')
     if (!name || submitting) return
 
     setSubmitting(true)
     setError('')
     try {
-      if (!sent) {
+      if (!local && !sent) {
         await api.sendCode(email.trim())
         setSent(true)
         return
       }
-      const user = await api.loginUser({
+      const user = local ? await api.localLogin(name) : await api.loginUser({
         displayName: name,
         email: email.trim(), code: code.trim(),
       })
@@ -58,7 +66,7 @@ export default function LoginPage() {
         <BilingualTitle en="NestAI" zh="栖巢" size="lg" />
       </div>
 
-      <form className="login-card nest-glass-card mx-auto mt-5 w-full max-w-[370px] rounded-[24px] px-5 py-6" onSubmit={handleSubmit}>
+      <form className="login-card nest-glass-card mx-auto mt-5 w-full max-w-[370px] rounded-[24px] px-5 py-6" onSubmit={event => handleSubmit(event)}>
         <div className="flex justify-center mb-3">
           <NobiWorking className="login-nobi" />
         </div>
@@ -111,6 +119,12 @@ export default function LoginPage() {
             {submitting ? t('loginSubmitting') : sent ? t('loginSubmit') : pick({ zh: '发送验证码', en: 'Send code' })}
           </span>
         </button>
+        {localAvailable && (
+          <button type="button" disabled={submitting} onClick={event => handleSubmit(event, true)}
+            className="w-full mt-3 py-2 text-sm font-semibold text-[#007aff] disabled:opacity-40">
+            {pick({ zh: '跳过邮箱，进入本地体验', en: 'Skip email · Try locally' })}
+          </button>
+        )}
       </form>
 
     </div>

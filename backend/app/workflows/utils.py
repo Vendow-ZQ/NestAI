@@ -178,49 +178,32 @@ def build_image_prompts(level: str, plan: Dict[str, Any], state: NestAIState) ->
 
 
 def fallback_intervention_plan(state: NestAIState) -> Dict[str, Any]:
-    aspiration = "、".join(state.get("aspiration") or []) or "更靠近想要的生活状态"
-    current_state = "、".join(state.get("current_state") or []) or "空间还没有完全支持你的日常"
-    constraints = state.get("constraints") or {}
-    budget = constraints.get("budget") or "预算有限"
+    english = (state.get("constraints") or {}).get("language") == "en"
+    def text(zh, en):
+        return en if english else zh
 
-    base_diagnosis = (
-        f"我看到你想要的是{aspiration}，但现在更常发生的是{current_state}。"
-        "这不需要一下子改造成另一个房间，先让一个角落变得更顺手，就已经是改变的开始。"
-    )
-
-    return {
-        "core_intent": "让一个高频区域更顺手、更能进入状态",
-        "low_budget": {
-            "level": "low_budget",
-            "title": LEVEL_DEFAULTS["low_budget"][0],
-            "changes": ["清出一个固定的启动区", "把线材和零碎物归到同一处", "用现有物品建立收尾位置"],
-            "diagnosis": base_diagnosis,
-            "firstSteps": ["先把最常坐下的位置清出一块手掌大的空白", "把线材移到靠墙一侧", "选一个现有容器放零碎物"],
-            "recommendations": ["优先复用已有容器、杯子、盒子或托盘"],
-            "estimatedTime": LEVEL_DEFAULTS["low_budget"][2],
-            "costRange": LEVEL_DEFAULTS["low_budget"][1],
-        },
-        "standard_budget": {
-            "level": "standard_budget",
-            "title": LEVEL_DEFAULTS["standard_budget"][0],
-            "changes": ["增加一个桌面或床边收纳托盘", "补一盏适合使用场景的灯", "用小挂钩或分区件固定常用物"],
-            "diagnosis": f"{base_diagnosis} 在{budget}的约束里，标准预算应该让秩序、光线和拿取路径同时变顺。",
-            "firstSteps": ["先确定最常用的一个区域", "选择一个托盘收纳零碎物", "把工作/休息的光线使用场景分开"],
-            "recommendations": [{"name": "桌面收纳托盘", "price": "约 30-80 元"}, {"name": "3000K 暖光台灯", "price": "约 80-180 元"}],
-            "estimatedTime": LEVEL_DEFAULTS["standard_budget"][2],
-            "costRange": LEVEL_DEFAULTS["standard_budget"][1],
-        },
-        "sufficient_budget": {
-            "level": "sufficient_budget",
-            "title": LEVEL_DEFAULTS["sufficient_budget"][0],
-            "changes": ["重新定义学习、休息、收纳三区", "增加墙面或立面表达", "用灯光和软装形成更稳定的生活节奏"],
-            "diagnosis": f"{base_diagnosis} 预算充足时，重点不是买更多东西，而是让每个角落更清楚地承担一类生活动作。",
-            "firstSteps": ["画出学习、休息、收纳三个区域", "决定一个可以表达自己的墙面或立面", "补齐灯光、收纳、软装中最缺的一项"],
-            "recommendations": [{"name": "墙面海报或软木板", "price": "约 80-180 元"}, {"name": "小地毯或靠垫", "price": "约 120-300 元"}],
-            "estimatedTime": LEVEL_DEFAULTS["sufficient_budget"][2],
-            "costRange": LEVEL_DEFAULTS["sufficient_budget"][1],
-        },
-    }
+    ideas = [
+        ("low_budget", text("给手边留一点空白", "Make room within reach"),
+         text("把一件不常用的东西暂时挪开，试试顺不顺手。", "Move one rarely used item aside for a moment."),
+         text("也可以把常用的两件东西放在一起。", "Try putting two everyday items together.")),
+        ("standard_budget", text("给小东西找个落脚处", "A spot for little things"),
+         text("找个手边的小碟子，试着把钥匙放进去。", "Try keeping your keys on a small saucer."),
+         text("也可以在进门处留一个固定的位置。", "Try a regular spot by the door.")),
+        ("sufficient_budget", text("留一个安静的角落", "Find a quiet corner"),
+         text("选一处坐下来，看看哪里的光最舒服。", "Sit for a moment and notice where the light feels best."),
+         text("换个朝向，试试眼前少一点干扰的感觉。", "Face another way and see if it feels calmer.")),
+    ]
+    plan = {"core_intent": text("试一个小改变", "Try a small change")}
+    for level, title, step, other in ideas:
+        plan[level] = {
+            "level": level, "title": title, "changes": [step],
+            "diagnosis": text("先用已有的东西试一天。觉得顺手，再决定要不要添置。",
+                              "Try what you have for a day before buying anything."),
+            "firstSteps": [step, other], "recommendations": [],
+            "estimatedTime": text("约 5 分钟", "About 5 min"),
+            "costRange": text("不用花钱", "No cost"),
+        }
+    return plan
 
 
 def normalize_intervention_plan(plan: Dict[str, Any], state: NestAIState) -> Dict[str, Any]:

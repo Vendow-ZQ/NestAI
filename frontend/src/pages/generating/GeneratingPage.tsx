@@ -31,13 +31,13 @@ export default function GeneratingPage() {
   const spaceSteps = [
     { zh: '看见这个空间...', en: 'SEEING THE SPACE' },
     { zh: '识别物件与布局...', en: 'IDENTIFYING OBJECTS' },
-    { zh: '注意可干预点...', en: 'FINDING POSSIBILITIES' },
+    { zh: '看看从哪里开始…', en: 'FINDING POSSIBILITIES' },
   ]
 
   const interventionSteps = [
     { zh: '理解你想靠近的生活...', en: 'UNDERSTANDING YOUR LIFE' },
-    { zh: '在养料库里找参考...', en: 'FINDING REFERENCES' },
-    { zh: '把方案翻译成今晚就能做的事...', en: 'MAKING IT ACTIONABLE' },
+    { zh: '想想哪些东西可以留在原处…', en: 'FINDING REFERENCES' },
+    { zh: '挑一件容易开始的小事…', en: 'MAKING IT ACTIONABLE' },
   ]
 
   const letterSteps = [
@@ -102,6 +102,7 @@ export default function GeneratingPage() {
         aspiration,
         current_state: currentState,
         constraints: {
+          language: pick({zh:'zh',en:'en'}),
           sharing: softConstraints.sharing,
           budget: softConstraints.budget,
           wall_modification: softConstraints.wallModification,
@@ -191,12 +192,7 @@ export default function GeneratingPage() {
 
       {/* 步骤文字 */}
       <div className="flex flex-col items-center gap-6">
-        {steps.map((step, i) => (
-          <div key={i} className="flex flex-col items-center" style={{ opacity: i <= currentStep ? 1 : 0.3, transition: 'opacity 0.5s ease-out' }}>
-            <span className="block text-base text-ink">{pick(step)}</span>
-            {pick(step) !== step.en && <span className="block text-xs text-[#8e8e93] mt-1 font-medium">{step.en}</span>}
-          </div>
-        ))}
+        <span role="status" className="px-5 text-center">{pick(steps[currentStep])}</span>
       </div>
     </div>
   )

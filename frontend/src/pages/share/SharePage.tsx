@@ -13,7 +13,10 @@ export default function SharePage() {
   const { t, pick } = useI18n()
   const errorMessages = useErrorMessages()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [progress, setProgress] = useState('')
+  const [progress, setProgress] = useState(() => {
+    const preset = searchParams.get('progress')
+    return preset === 'not_started' || preset === 'partial' ? preset : ''
+  })
   const [savedImages, setSavedImages] = useState<string[]>([])
   const sessionId = searchParams.get('sessionId')
   const level = normalizeLevel(searchParams.get('level'))
@@ -35,7 +38,7 @@ export default function SharePage() {
     api.getSession(sessionId).then(({ feedback }) => {
       if (!feedback || feedback.selected_level !== level) return
       setUserFeeling(feedback.user_feeling || '')
-      setProgress(String(feedback.progress || 'partial'))
+      setProgress(current => current || String(feedback.progress || 'partial'))
       setUnfinishedText(feedback.unfinished_steps?.join('、') || '')
       setSavedImages(feedback.after_images || [])
     }).catch(() => alert(errorMessages.letterFailed))

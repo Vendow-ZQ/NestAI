@@ -29,7 +29,7 @@ export default function UploadPage() {
   const [files, setFiles] = useState<File[]>([])
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
   const [leavingToGrow, setLeavingToGrow] = useState(false)
-  const [sourceSheetOpen, setSourceSheetOpen] = useState(false)
+  const [sourceSheetOpen, setSourceSheetOpen] = useState(location.state?.choosePhoto === true)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const [cameraError, setCameraError] = useState('')

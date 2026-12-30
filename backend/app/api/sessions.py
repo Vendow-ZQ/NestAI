@@ -192,7 +192,7 @@ def build_next_action_from_plan(memory, selected_level):
         "sessionId": memory.session_id,
         "title": plan.get("title") or "继续改造这个空间",
         "spaceName": "我的空间",
-        "lifestyleGoal": plan.get("diagnosis") or "让空间更靠近想要的生活状态",
+        "lifestyleGoal": plan.get("shortNote") or "",
         "firstStep": first_steps[0] if first_steps else "先选择一个最小动作开始",
         "estimatedTime": plan.get("estimatedTime") or "约 10 分钟",
         "costRange": plan.get("costRange") or level_label(selected_level),
@@ -361,7 +361,7 @@ def analyze_space(
 
         # 使用视觉服务分析图片
         vision_service = get_vision_service()
-        long_term_context = memory_service.get_compact_long_term_memory(memory.user_id)
+        long_term_context = memory_service.get_compact_long_term_memory(memory.user_id, space_id=memory.space_id)
         space_id = memory.space_id
         db.rollback()  # Release the read transaction before the model call.
         result = vision_service.analyze_space_image(
@@ -377,6 +377,7 @@ def analyze_space(
         if result.get("space_summary"):
             import json
             analysis_data = {
+                "generic": bool(result.get("error") or result.get("fallback_used")),
                 "summary": result["space_summary"],
                 "display_summary": create_display_summary(result["space_summary"]),
                 "questions": result.get("questions", []),

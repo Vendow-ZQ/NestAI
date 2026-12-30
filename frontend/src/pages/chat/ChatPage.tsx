@@ -14,31 +14,40 @@ type Question = {
 
 const DEFAULT_QUESTIONS: Question[] = [
   {
-    q: '你最向往这个空间支持哪种生活状态和生活方式?',
-    options: ['更容易进入专注状态', '回来后真的能放松', '更像我自己的地方', '更容易保持整洁'],
+    q: '在这里，你最想舒服地做什么？',
+    options: ['专心做事', '好好休息', '摆上喜欢的东西', '收拾起来省点力'],
   },
   {
-    q: '现在这个空间和你向往的生活状态最不匹配的是哪里?',
-    options: ['想专注，但桌面或地面容易打断启动', '想放松，但工作和休息物品混在一起', '想表达自己，但展示物和常用工具互相挤压', '想顺手生活，但常用物缺少稳定收尾位置'],
+    q: '平时最不顺手的地方在哪儿？',
+    options: ['桌面有点挤', '总找不到东西', '光线不太舒服', '现在这样也挺好'],
   },
   {
-    q: '这次改造最重要的现实约束是什么?',
-    options: ['低预算，优先复用现有物品', '标准预算，可以买几件关键小物', '预算充足，希望做完整一点', '只能无痕调整，尽量不移动大件'],
+    q: '这次有什么想保留的？',
+    options: ['尽量用现有的东西', '可以添些小物件', '大件家具别动', '墙上不打孔'],
   },
 ]
-
 const DEFAULT_QUESTIONS_EN: Question[] = [
   {
-    q: 'What lifestyle do you most want this space to support?',
-    options: ['Get into focus more easily', 'Relax when you come back', 'Feel more like your own place', 'Stay tidy with less effort'],
+    q: 'What would you like to do here?',
+    options: ['Focus', 'Unwind', 'Display a few favourites', 'Tidy up more easily'],
   },
   {
-    q: 'Where does this space most mismatch that lifestyle?',
-    options: ['I want focus, but the center interrupts my start', 'I want rest, but work and rest items blur together', 'I want self-expression, but display and tools crowd each other', 'I want smoother routines, but daily items lack a landing place'],
+    q: 'What gets in your way?',
+    options: [
+      'Not enough desk space',
+      'Things are hard to find',
+      'The light feels off',
+      'I like it as it is',
+    ],
   },
   {
-    q: 'What is the most important constraint for this change?',
-    options: ['Low budget; reuse what I have', 'Standard budget; a few key small items are okay', 'Enough budget for a fuller change', 'No-trace changes; avoid moving large pieces'],
+    q: 'What should we keep in mind?',
+    options: [
+      'Use what I own',
+      'A few small purchases are fine',
+      'Keep the furniture in place',
+      'No drilling',
+    ],
   },
 ]
 
@@ -53,7 +62,9 @@ function validQuestionnaire(value: unknown): value is Question[] {
         question.q.trim().length > 0 &&
         Array.isArray(question.options) &&
         question.options.length >= 4 &&
-        question.options.slice(0, 4).every((option) => typeof option === 'string' && option.trim().length > 0)
+        question.options
+          .slice(0, 4)
+          .every((option) => typeof option === 'string' && option.trim().length > 0)
       )
     })
   )
@@ -83,9 +94,15 @@ export default function ChatPage() {
   const setStoreSoftConstraints = useLifestyleStore((s) => s.setSoftConstraints)
 
   const sessionId = searchParams.get('sessionId')
-  const fallbackQuestions = useMemo(() => (language === 'en' ? DEFAULT_QUESTIONS_EN : DEFAULT_QUESTIONS), [language])
+  const fallbackQuestions = useMemo(
+    () => (language === 'en' ? DEFAULT_QUESTIONS_EN : DEFAULT_QUESTIONS),
+    [language],
+  )
   const currentQuestion = questions[step] || fallbackQuestions[step]
-  const canContinue = useMemo(() => answers[step].length > 0 || customInput.trim().length > 0, [answers, customInput, step])
+  const canContinue = useMemo(
+    () => answers[step].length > 0 || customInput.trim().length > 0,
+    [answers, customInput, step],
+  )
 
   useEffect(() => {
     if (!sessionId) {
@@ -101,11 +118,17 @@ export default function ChatPage() {
         const displaySummary = data?.spaceAnalysis?.display_summary as string | undefined
         const qList = data?.questions as Question[] | undefined
 
+        const generic = data?.spaceAnalysis?.generic || !validQuestionnaire(qList)
         setAgentFirstMsg(
-          displaySummary ||
-            t('chatSessionFallback'),
+          generic
+            ? language === 'zh'
+              ? '照片分析暂不可用。可以先用通用问题，聊聊你的日常。'
+              : 'Photo analysis is unavailable. Let’s start with a few general questions.'
+            : displaySummary || t('chatSessionFallback'),
         )
-        setQuestions(validQuestionnaire(qList) ? normalizeQuestionnaire(qList) : fallbackQuestions)
+        setQuestions(
+          !generic && validQuestionnaire(qList) ? normalizeQuestionnaire(qList) : fallbackQuestions,
+        )
       })
       .catch((err) => {
         console.error('获取 session 失败:', err)
@@ -119,7 +142,9 @@ export default function ChatPage() {
     setAnswers((prev) => {
       const next = [...prev]
       const current = next[step]
-      next[step] = current.includes(option) ? current.filter((item) => item !== option) : [...current, option]
+      next[step] = current.includes(option)
+        ? current.filter((item) => item !== option)
+        : [...current, option]
       return next
     })
   }
@@ -136,7 +161,7 @@ export default function ChatPage() {
   }
 
   const handleNext = () => {
-    if (!canContinue) return
+    if (loadingAnalysis) return
 
     const finalAnswers = commitCurrentAnswer()
 
@@ -159,7 +184,11 @@ export default function ChatPage() {
       wallModification: constraints.join(' / '),
     })
 
-    navigate(sessionId ? `/generating?type=intervention&sessionId=${sessionId}` : '/generating?type=intervention&sceneId=scene-01')
+    navigate(
+      sessionId
+        ? `/generating?type=intervention&sessionId=${sessionId}`
+        : '/generating?type=intervention&sceneId=scene-01',
+    )
   }
 
   const handleBack = () => {
@@ -188,19 +217,22 @@ export default function ChatPage() {
         <BilingualTitle en="LIFESTYLE CHAT" zh={t('chatTitle')} size="lg" />
       </div>
 
-      <div className="nest-page-content" style={{ overflowY: 'auto', height: 'calc(var(--app-height) - 160px)' }}>
+      <div
+        className="nest-page-content"
+        style={{ overflowY: 'auto', height: 'calc(var(--app-height) - 160px)' }}
+      >
         <div className="px-5 mb-5">
           <div className="nest-glass-card rounded-[22px] p-4 mb-4">
             <span className="block text-sm text-ink leading-relaxed">
-              {loadingAnalysis
-                ? t('chatLoading')
-                : agentFirstMsg || t('chatFallbackIntro')}
+              {loadingAnalysis ? t('chatLoading') : agentFirstMsg || t('chatFallbackIntro')}
             </span>
           </div>
 
           <div className="nest-glass-card rounded-[22px] p-4">
             <span className="block text-xs text-[#8e8e93] font-semibold mb-2">{step + 1} / 3</span>
-            <span className="block text-[17px] text-ink font-semibold leading-snug">{currentQuestion.q}</span>
+            <span className="block text-[17px] text-ink font-semibold leading-snug">
+              {currentQuestion.q}
+            </span>
           </div>
         </div>
 
@@ -214,7 +246,9 @@ export default function ChatPage() {
                 className={`nest-glass-card rounded-[18px] p-4 cursor-pointer w-full text-left ${selected ? 'ring-1 ring-[#007aff]' : ''}`}
                 onClick={() => handleSelectOption(option)}
               >
-                <span className={`text-sm ${selected ? 'text-[#007aff] font-semibold' : 'text-ink'}`}>{option}</span>
+                <span className={`text-sm ${selected ? 'text-[#007aff] font-semibold' : 'text-ink'}`}>
+                  {option}
+                </span>
               </button>
             )
           })}
@@ -237,9 +271,17 @@ export default function ChatPage() {
             type="button"
             className="ios-primary-button rounded-full py-4 flex items-center justify-center cursor-pointer w-full disabled:cursor-default disabled:opacity-35 disabled:shadow-none"
             onClick={handleNext}
-            disabled={!canContinue}
+            disabled={loadingAnalysis}
           >
-            <span className="text-white text-base font-semibold">{step < 2 ? t('chatContinue') : t('chatGenerate')}</span>
+            <span className="text-white text-base font-semibold">
+              {!canContinue
+                ? language === 'zh'
+                  ? '跳过这题'
+                  : 'Skip this question'
+                : step < 2
+                  ? t('chatContinue')
+                  : t('chatGenerate')}
+            </span>
           </button>
         </div>
 

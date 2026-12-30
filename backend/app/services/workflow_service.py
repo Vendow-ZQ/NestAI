@@ -46,7 +46,7 @@ class WorkflowService:
         space_analysis = safe_json_loads(memory.space_analysis, {})
         intervention_plan = safe_json_loads(memory.intervention_plan, {})
         feedback = safe_json_loads(memory.feedback, {})
-        long_term_context = self.memory_service.get_compact_long_term_memory(memory.user_id)
+        long_term_context = self.memory_service.get_compact_long_term_memory(memory.user_id, space_id=memory.space_id)
 
         return {
             "memory": memory,

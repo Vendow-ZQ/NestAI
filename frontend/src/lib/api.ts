@@ -87,6 +87,7 @@ export interface Question {
 }
 
 export interface InterventionItem {
+  generic?: boolean
   id?: string
   level: PlanLevel
   title: string
@@ -158,10 +159,22 @@ export interface SessionListData {
   nextActions: NextActionData[]
 }
 
-export interface LongTermMemoryData {
-  userId: string
-  markdown: string
-  compact: string
+export interface Note {
+  kind: 'daily' | 'keep' | 'works'
+  text: string
+  scope: string
+}
+export interface Attempt {
+  stage: 'trying' | 'later' | 'helped' | 'hard' | 'partial'
+  step: number
+  day: string
+  asked: boolean
+}
+export interface Notebook {
+  revision: number
+  paused: boolean
+  notes: Note[]
+  attempts: Record<string, Attempt>
 }
 
 const DEFAULT_API_BASE_URL = import.meta.env.PROD ? 'https://nestai-74ae.onrender.com' : ''
@@ -220,6 +233,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  localLogin(displayName: string) {
+    return request<UserData & { token: string }>('/api/dev/local-session', {
+      method: 'POST', body: JSON.stringify({ displayName }),
+    })
+  },
   sendCode(email: string) {
     return request('/api/users/code', { method: 'POST', body: JSON.stringify({ email }) })
   },
@@ -331,7 +349,10 @@ export const api = {
     })
   },
 
+  saveBook(book: Notebook) {
+    return request<Notebook>('/api/memory/long-term', {method: 'PUT', body: JSON.stringify(book)})
+  },
   getLongTermMemory(userId = 'dev_user') {
-    return request<LongTermMemoryData>(`/api/memory/long-term?userId=${encodeURIComponent(userId)}`)
+    return request<Notebook>(`/api/memory/long-term?userId=${encodeURIComponent(userId)}`)
   },
 }

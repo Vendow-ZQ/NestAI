@@ -1,242 +1,278 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-
-import { BilingualTitle } from '@/components/BilingualTitle'
-import { api, getPlanItem, normalizeLevel, type LongTermMemoryData, type SessionData } from '@/lib/api'
-import { useI18n } from '@/lib/i18n'
-import { useInterventionStore } from '@/stores/intervention-store'
-import { type Letter, useMemoryStore } from '@/stores/memory-store'
+import { useState } from 'react'
+import { Pencil, Plus, Settings2 } from 'lucide-react'
+import { SessionImage } from '@/components/SessionImage'
+import { Journal } from '@/components/Journal'
+import { NobiWorking } from '@/components/NobiWorking'
+import { api, type Note } from '@/lib/api'
+import { useJournal } from '@/lib/journal'
 import { useUserStore } from '@/stores/user-store'
 
-const SPACE_NAME_KEY = 'nestai.spaceName'
-
-function spaceNameKey(userId = 'dev_user') {
-  return `${SPACE_NAME_KEY}.${userId}`
-}
-
-function sessionToLetter(session: SessionData): Letter | null {
-  if (!session.letter) return null
-
-  const selectedLevel = normalizeLevel(session.feedback?.selected_level)
-  const plan = getPlanItem(session.interventionPlan, selectedLevel)
-  const generated = plan?.generatedImages || {}
-
-  return {
-    id: `letter-${session.sessionId}`,
-    sessionId: session.sessionId,
-    title: plan?.title || '这次空间变化',
-    content: session.letter
-      .split(/\n{2,}/)
-      .map((p) => p.trim())
-      .filter(Boolean),
-    date: session.updatedAt.slice(0, 10),
-    lifestyleDirection: '空间行动',
-    beforeImage: session.spaceAnalysis?.images?.[0] || '',
-    afterImage: session.feedback?.after_images?.[0] || generated.render1 || generated.render2 || '',
-    nextStep: plan?.firstSteps?.[0],
-  }
-}
-
 export default function MePage() {
-  const navigate = useNavigate()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const { language, t } = useI18n()
-  const currentUser = useUserStore((s) => s.currentUser)
-  const hasUploadedSpace = useUserStore((s) => s.hasUploadedSpace)
-  const localLetters = useMemoryStore((s) => s.letters)
-  const interventionHistory = useInterventionStore((s) => s.nextList)
-  const [dbLetters, setDbLetters] = useState<Letter[]>([])
-  const [longTermMemory, setLongTermMemory] = useState<LongTermMemoryData | null>(null)
-  const [showMemory, setShowMemory] = useState(false)
-  const [spaceName, setSpaceName] = useState(t('meDefaultSpace'))
-  const [editingSpaceName, setEditingSpaceName] = useState(false)
-
-  useEffect(() => {
-    if (!currentUser) return
-    const saved = window.localStorage.getItem(spaceNameKey(currentUser.id))
-    if (saved?.trim()) {
-      setSpaceName(saved.trim())
-    } else {
-      setSpaceName(t('meDefaultSpace'))
-    }
-  }, [currentUser, language, t])
-
-  useEffect(() => {
-    if (!currentUser) return
-
-    api
-      .listSessions(currentUser.id)
-      .then((data) => {
-        const persistedLetters = data.sessions
-          .map(sessionToLetter)
-          .filter((letter): letter is Letter => Boolean(letter))
-        setDbLetters(persistedLetters)
-        useInterventionStore.getState().setNextList(data.nextActions)
-      })
-      .catch((err) => {
-        console.error('读取我的 Letter 失败:', err)
-      })
-
-    api
-      .getLongTermMemory(currentUser.id)
-      .then(setLongTermMemory)
-      .catch((err) => {
-        console.error('读取长期 Memory 失败:', err)
-      })
-  }, [currentUser])
-
-  useEffect(() => {
-    if (editingSpaceName) {
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
-  }, [editingSpaceName])
-
-  const displayLetters = useMemo(() => {
-    const merged = new Map<string, Letter>()
-    for (const letter of localLetters) merged.set(letter.id, letter)
-    for (const letter of dbLetters) merged.set(letter.id, letter)
-    return Array.from(merged.values()).sort((a, b) => b.date.localeCompare(a.date))
-  }, [dbLetters, localLetters])
-
-  const commitSpaceName = () => {
-    const next = spaceName.trim() || t('meDefaultSpace')
-    setSpaceName(next)
-    window.localStorage.setItem(spaceNameKey(currentUser?.id), next)
-    setEditingSpaceName(false)
+  const j = useJournal()
+  const { uid, name, t, demo, list, book, save, busy, navigate } = j
+  const key = 'nestai.spaceName.' + uid
+  const [custom, rename] = useState(localStorage.getItem(key))
+  const space = demo ? t('书桌旁', 'My desk') : custom || t('我的空间', 'My space')
+  const [editing, edit] = useState(false)
+  const [all, expand] = useState(false)
+  const [draft, set] = useState<Note & { index: number }>()
+  const kinds = {
+    daily: t('你的日常', 'Your routine'),
+    keep: t('想保留的东西', 'Things to keep'),
+    works: t('试过的办法', 'Things you tried'),
   }
-
+  const spaces = new Map(list.sessions.map((s) => [s.spaceId, space + ' · ' + s.createdAt.slice(0, 10)]))
+  if (demo) spaces.set('desk', space)
+  const letters = list.sessions.filter((s) => s.letter)
+  async function forget(i?: number) {
+    if (
+      !confirm(
+        i === undefined
+          ? t(
+              '忘掉全部偏好？原来的照片和信仍会保留。',
+              'Forget all preferences? Photos and letters will stay.',
+            )
+          : t('忘掉这条记忆？', 'Forget this memory?'),
+      )
+    )
+      return
+    if (await save({ notes: i === undefined ? [] : book.notes.filter((_, n) => n !== i) }))
+      set(undefined)
+  }
   return (
-    <div className="nest-page-shell min-h-full overflow-hidden" style={{ maxWidth: '100vw' }}>
-      <div className="nest-page-content px-5 pt-12 pb-4">
-        <button type="button" className="ml-auto text-sm" onClick={async () => {
-          try { await api.logout() } finally {
-            useUserStore.getState().clearCurrentUser()
-            window.location.replace('/login')
-          }
-        }}>{language === 'zh' ? '退出登录' : 'Sign out'}</button>
-        <BilingualTitle en="ME" zh={t('meTitle')} size="lg" />
-      </div>
-
-      <div className="nest-page-content" style={{ overflowY: 'auto', height: 'calc(var(--app-height) - 120px)' }}>
-        <div className="px-5 mb-4">
-          <div className="nest-glass-card nest-page-enter rounded-[22px] p-5 text-center">
-            <div className="mx-auto w-16 h-16 rounded-full bg-white/70 flex items-center justify-center mb-3 border border-white/70">
-              <span className="text-2xl text-[#8e8e93]">{t('meTitle')}</span>
-            </div>
-            <span className="block text-sm text-[#6e6e73]">{t('meProfile')}</span>
-          </div>
+    <Journal j={j} title={t('我的', 'Me')}>
+      <div className="intro">
+        <div>
+          <h2>{t('Nobi 记得', 'Nobi remembers')}</h2>
+          <p className="sub">
+            {name} · {space}
+          </p>
         </div>
-
-        <div className="px-5 mb-5">
-          <div className="nest-glass-card nest-page-enter rounded-[22px] p-4">
-            <span className="nest-section-label">{t('meSpaceName')}</span>
-            {editingSpaceName ? (
-              <input
-                ref={inputRef}
-                className="w-full bg-transparent text-[17px] text-ink font-semibold outline-none"
-                value={spaceName}
-                onChange={(event) => setSpaceName(event.target.value)}
-                onBlur={commitSpaceName}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') commitSpaceName()
-                  if (event.key === 'Escape') setEditingSpaceName(false)
-                }}
-              />
-            ) : (
-              <button
-                type="button"
-                className="block w-full text-left"
-                onDoubleClick={() => setEditingSpaceName(true)}
+        <NobiWorking className="writing" variant="letter" />
+      </div>
+      <article className="sheet">
+        {book.paused && (
+          <p>
+            {t(
+              '记忆已暂停。之前的偏好不会用于新建议。',
+              'Memory paused. New suggestions won’t use these notes.',
+            )}
+          </p>
+        )}
+        {!book.notes.length && !book.paused && !draft && (
+          <p>{t('我们刚认识。你想让我记住什么？', 'What would you like me to remember?')}</p>
+        )}
+        {book.notes.slice(0, all ? undefined : 3).map((n, i) => (
+          <div className="memory" key={i}>
+            <small>{kinds[n.kind]}</small>
+            <p>{n.text}</p>
+            <div className="line">
+              <small>
+                {t('你告诉我的', 'From you')} ·{' '}
+                {n.scope
+                  ? spaces.get(n.scope) || t('仅原空间', 'Original space')
+                  : t('所有空间', 'All spaces')}
+              </small>
+              <button className="link" onClick={() => set({ ...n, index: i })}>
+                {t('改一改', 'Edit')}
+              </button>
+            </div>
+          </div>
+        ))}
+        {book.notes.length > 3 && (
+          <button className="link" onClick={() => expand(!all)}>
+            {all ? t('收起', 'Less') : t('查看全部', 'View all')}
+          </button>
+        )}
+        {draft ? (
+          <form
+            key={draft.index}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const notes = [...book.notes]
+              const note = { text: draft.text.trim(), kind: draft.kind, scope: draft.scope }
+              if (!note.text) return
+              if (draft.index < 0) notes.unshift(note)
+              else notes[draft.index] = note
+              if (await save({ notes })) set(undefined)
+            }}
+          >
+            <label>
+              {t('记在哪一页？', 'Which page?')}
+              <select
+                value={draft.kind}
+                onChange={(e) => set({ ...draft, kind: e.target.value as Note['kind'] })}
               >
-                <span className="block text-[17px] text-ink font-semibold">{spaceName}</span>
-                <span className="block text-sm text-[#6e6e73] mt-1">
-                  {hasUploadedSpace ? t('meEditHint') : t('meNoSpace')}
-                </span>
+                {Object.entries(kinds).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('让 Nobi 记住', 'Remember')}
+              <textarea
+                autoFocus
+                required
+                maxLength={160}
+                value={draft.text}
+                onChange={(e) => set({ ...draft, text: e.target.value })}
+              />
+            </label>
+            <label>
+              {t('用在哪儿？', 'Use for')}
+              <select value={draft.scope} onChange={(e) => set({ ...draft, scope: e.target.value })}>
+                <option value="">{t('所有空间', 'All spaces')}</option>
+                {Array.from(spaces, ([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {demo
+                ? t('仅在本页签体验，不会写入个人档案。', 'Only for this demo tab.')
+                : t('未暂停时，相关建议会参考这条记忆。', 'Used for suggestions unless paused.')}
+            </small>
+            <button disabled={busy || !draft.text.trim()} className="primary">
+              {t('记住', 'Save')}
+            </button>
+            <button type="button" className="link" onClick={() => set(undefined)}>
+              {t('取消', 'Cancel')}
+            </button>
+            {draft.index >= 0 && (
+              <button className="link" type="button" onClick={() => forget(draft.index)}>
+                {t('忘掉这条', 'Forget this')}
               </button>
             )}
-          </div>
-        </div>
-
-        <section className="px-5 mb-5">
-          <span className="nest-section-label">{t('meLongMemory')}</span>
-          <button
-            type="button"
-            className="nest-glass-card nest-page-enter rounded-[18px] p-4 w-full text-left"
-            onClick={() => setShowMemory((value) => !value)}
-          >
-            <span className="block text-sm text-ink font-semibold">LongTermMemory.md</span>
-            <span className="block text-xs text-[#8e8e93] mt-1">
-              {longTermMemory?.compact ? t('meMemoryReady') : t('meMemoryEmpty')}
-            </span>
-            {showMemory && (
-              <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-[14px] bg-white/55 border border-white/60 p-3 text-xs leading-relaxed text-[#3a3a3c]">
-                {longTermMemory?.markdown || t('meMemoryLoading')}
-              </pre>
+          </form>
+        ) : (
+          !book.paused && (
+            <button
+              className="link"
+              onClick={() => set({ text: '', index: -1, scope: '', kind: 'daily' })}
+            >
+              <Plus size={16} />
+              {t('告诉 Nobi', 'Tell Nobi')}
+            </button>
+          )
+        )}
+      </article>
+      {demo && (
+        <aside className="letter">
+          <b>{t('写给小禾', 'Dear River')}</b>
+          <p>
+            {t(
+              '睡前的几行字，不必写得很长。能有个地方，让你随时摊开本子就好。',
+              'Even a few words count. I hope there’s always room to open your notebook.',
             )}
+          </p>
+          <i>Nobi</i>
+        </aside>
+      )}
+      {letters.map((s) => (
+        <button
+          className="letter wide"
+          key={s.sessionId}
+          onClick={() => navigate('/letter?sessionId=' + s.sessionId)}
+        >
+          {t('给你的信', 'A letter for you')} · {s.updatedAt.slice(0, 10)}
+        </button>
+      ))}
+      {list.sessions.length > 0 && (
+        <details>
+          <summary>{t('空间记录', 'Space history')}</summary>
+          {list.sessions.map((s) => {
+            const photo = s.spaceAnalysis.images?.[0]
+            const plan = s.interventionPlan && Object.keys(s.interventionPlan).length
+            const route = plan
+              ? '/result?'
+              : s.spaceAnalysis.questions?.length
+                ? '/chat?'
+                : '/generating?type=space&'
+            return (
+              <button
+                key={s.sessionId}
+                className="line py-2"
+                onClick={() => j.navigate(route + 'sessionId=' + encodeURIComponent(s.sessionId))}
+              >
+                {photo && (
+                  <SessionImage src={photo} className="w-14 h-14 rounded-xl object-cover" alt="" />
+                )}
+                <span className="flex-1">
+                  {s.createdAt.slice(0, 10)} ·{' '}
+                  {plan ? t('查看方案', 'View plan') : t('继续分析', 'Continue')}
+                </span>
+                →
+              </button>
+            )
+          })}
+        </details>
+      )}
+      <details>
+        <summary>
+          <Settings2 size={16} />
+          {t('设置与隐私', 'Settings & privacy')}
+        </summary>
+        <button
+          className="line"
+          disabled={busy}
+          onClick={async () => {
+            if (await save({ paused: !book.paused })) set(undefined)
+          }}
+        >
+          {book.paused ? t('恢复记忆', 'Resume memory') : t('暂停记忆', 'Pause memory')}
+        </button>
+        {book.notes.length > 0 && (
+          <button className="line" onClick={() => forget()}>
+            {t('清空记忆', 'Forget all preferences')}
           </button>
-        </section>
-
-        <section className="px-5 mb-5">
-          <span className="nest-section-label">{t('meLetters')} ({displayLetters.length})</span>
-          {displayLetters.length > 0 ? (
-            <div className="grid gap-2">
-              {displayLetters.slice(0, 5).map((letter, index) => (
-                <button
-                  key={letter.id}
-                  type="button"
-                  className="nest-glass-card nest-page-enter rounded-[18px] p-4 w-full text-left"
-                  style={{ animationDelay: `${index * 45}ms` }}
-                  onClick={() => navigate(letter.sessionId ? `/letter?sessionId=${letter.sessionId}` : `/letter?id=${letter.id}`)}
-                >
-                  <span className="block text-sm text-ink font-semibold">{letter.title}</span>
-                  <span className="block text-xs text-[#8e8e93] mt-1">{letter.date}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="nest-glass-card rounded-[18px] p-4">
-              <span className="block text-sm text-[#6e6e73]">{t('meNoLetters')}</span>
-            </div>
-          )}
-        </section>
-
-        <section className="px-5 mb-5">
-          <span className="nest-section-label">{t('meHistory')} ({interventionHistory.length})</span>
-          {interventionHistory.length > 0 ? (
-            <div className="grid gap-2">
-              {interventionHistory.slice(0, 5).map((item, index) => (
-                <div
-                  key={item.id}
-                  className="nest-glass-card nest-page-enter rounded-[18px] p-3 flex flex-row items-center"
-                  style={{ animationDelay: `${index * 45}ms` }}
-                >
-                  <div className="w-11 h-11 rounded-[14px] bg-white/70 flex items-center justify-center flex-shrink-0 border border-white/70">
-                    <span className="text-xs text-[#8e8e93]">Next</span>
-                  </div>
-                  <div className="flex-1 ml-3 min-w-0">
-                    <span className="block text-sm text-ink font-semibold truncate">{item.title}</span>
-                    <span className="block text-xs text-[#8e8e93] mt-0.5">{item.costRange}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="nest-glass-card rounded-[18px] p-4">
-              <span className="block text-sm text-[#6e6e73]">{t('meNoHistory')}</span>
-            </div>
-          )}
-        </section>
-
-        <div className="px-5 mb-6">
-          <div className="nest-glass-card rounded-[18px] p-4">
-            <span className="block text-sm text-ink font-semibold">{t('meSettings')}</span>
-            <span className="block text-xs text-[#8e8e93] mt-1">{t('meSettingsBody')}</span>
-          </div>
-        </div>
-
-        <div className="h-20" />
-      </div>
-    </div>
+        )}
+        {!demo && (
+          <>
+            {editing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const value = (new FormData(e.currentTarget).get('space') as string).trim()
+                  localStorage.setItem(key, value)
+                  rename(value)
+                  edit(false)
+                }}
+              >
+                <input
+                  aria-label={t('空间名称', 'Space name')}
+                  name="space"
+                  autoFocus
+                  defaultValue={space}
+                  maxLength={32}
+                />
+                <button className="link">{t('保存', 'Save')}</button>
+              </form>
+            ) : (
+              <button className="line" onClick={() => edit(true)}>
+                {space}
+                <Pencil size={16} />
+              </button>
+            )}
+            <button
+              className="line"
+              onClick={async () => {
+                try {
+                  await api.logout()
+                } finally {
+                  useUserStore.getState().clearCurrentUser()
+                  window.location.replace('/login')
+                }
+              }}
+            >
+              {t('退出登录', 'Sign out')}
+            </button>
+          </>
+        )}
+      </details>
+    </Journal>
   )
 }

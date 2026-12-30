@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>栖巢 · Nobi 的窗边手账</title>
+<style>
+*{box-sizing:border-box}body{--ink:#302e29;--soft:#68645d;--leaf:#315c51;--paper:#fffefb;margin:0;padding:4vw 3vw;background:#eae9e2;color:var(--ink);font:15px/1.65 system-ui,"PingFang SC",sans-serif}header,main,footer{max-width:1140px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}header p{max-width:345px}h1,h2,h3,p{margin:0}h1,h2,.serif{font-family:"Songti SC","Noto Serif CJK SC",serif}h1{font-size:clamp(25px,3vw,38px);font-weight:600}small,.meta,footer,header p{color:var(--soft);font-size:13px}small{letter-spacing:2px;font-weight:600}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.screen{background:#faf8f2;border-radius:32px;border:1px solid #ffffff;padding:24px 20px 0;display:flex;flex-direction:column;min-width:0;position:relative;overflow:hidden}.screen:first-child{background:linear-gradient(#e6eff4,#faf8f2 52%)}.bar,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.bar{margin-bottom:24px;font-weight:600;font-size:21px}.bar i{font:italic 16px Georgia;color:var(--soft)}h2{font-size:25px;line-height:1.45}h3{font-size:18px;line-height:1.5}p{margin:8px 0 14px}article{background:var(--paper);border-radius:20px;padding:17px;margin:16px 0}.scene{display:block;width:100%;border-radius:15px}.hero{position:relative;padding-top:32px;margin-top:10px}.pet{position:absolute;width:94px;height:94px;right:2px;top:-20px}.pet img{position:absolute;width:100%;height:100%;object-fit:contain}.pet img:last-child{transform-origin:43% 64%}.pet:hover img:last-child{transform:rotate(-6deg)}@media(prefers-reduced-motion:no-preference){.pet img:last-child{transition:transform .45s ease}.pet{animation:breathe 5s ease-in-out infinite}@keyframes breathe{50%{transform:translateY(-2px)}}}
+button{background:none;border:0;color:var(--leaf);line-height:1.45;font-family:inherit;font-weight:600;font-size:14px;border-radius:24px;min-height:44px;padding:8px 12px;cursor:pointer}button:hover{background:#e5eee5}button:focus-visible{outline:3px solid #98652e}.cta{color:white;background:var(--leaf);width:100%;min-height:48px}.cta:hover{background:#23483d}.pale{background:#e5eee5;flex:1}.wide{width:100%}.highlight{background:linear-gradient(transparent 72%,#f3d584 72%);padding:0 1px}.sep{border-top:1px solid #e8e5dc;margin:17px 0}.meta{display:block}.note{position:relative;background:#fcf1d7;border-radius:3px 15px 15px 3px;padding:13px 16px;margin:10px 0 20px;font-size:14px}.note p{margin:3px 0}.bottom{margin-top:auto}nav{margin:20px -20px 0;padding:13px 32px 15px;border-top:1px solid #e5e2d9;color:var(--soft);font-size:12px}nav span{display:grid;justify-items:center;gap:3px}nav b{color:var(--leaf)}nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}.active{color:var(--leaf);font-weight:700}.active svg{background:#f3d584;border-radius:50%}.book{width:100px;object-fit:contain}.memory{padding:13px 0;border-bottom:1px solid #e9e5dd}.memory:last-child{border:none}.memory p{margin:4px 0;font-size:16px}.text{padding:0 3px;font-size:13px}.pill{font-size:12px;color:var(--leaf);background:#e5eee5;border-radius:20px;padding:4px 10px}footer{padding:22px 0}dialog{width:min(90vw,390px);padding:24px;background:#faf8f2;border:none;border-radius:22px;color:inherit}dialog::backdrop{background:#302e2944}input{font:inherit;width:100%;padding:10px;border:1px solid #a9a391;border-radius:12px;margin:12px 0}.sr{position:absolute;width:0;height:0;overflow:hidden}
+@media(max-width:1000px){main{grid-template-columns:1fr;max-width:390px}header,footer{display:block;max-width:390px}.screen{min-height:685px}body{padding:24px 12px}.bar{margin-bottom:16px}}
+</style>
+<svg class="sr" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="desk" viewBox="0 0 320 174">
+<rect width="320" height="174" fill="#ede6d6"/><path d="M0 0H161V97H0" fill="#cddfe4"/><path d="M0 81Q50 18 92 78T161 37V100H0" fill="#9db7a1"/><path d="M0 57Q23 39 42 59T87 92V100H0" fill="#6c927e"/><path d="M0 6H163V99H0M67 6V99M0 47H163" stroke="#fffbef" fill="none" stroke-width="7"/><path d="M155 0Q142 55 125 100L176 105L186 0" fill="#faf4e7"/><path d="M0 99H320V174H0" fill="#d7b48c"/><path d="M0 106L165 106L255 174H42" fill="#ffe3ac" opacity=".65"/>
+<g transform="translate(225 18) rotate(7)"><rect width="48" height="58" rx="2" fill="#fffcf4"/><path d="M6 49L22 20L44 49" fill="#a9bdad"/><circle cx="33" cy="17" r="7" fill="#f0c06a"/><path stroke="#d3b98a" stroke-width="9" d="M12 1H35"/></g>
+<g stroke="#725138" stroke-width="1.7"><g fill="#bc8a5c"><ellipse cx="66" cy="102" rx="17" ry="19"/><circle cx="52" cy="72" r="7"/><circle cx="80" cy="72" r="7"/><ellipse cx="66" cy="82" rx="18" ry="15"/><ellipse cx="53" cy="115" rx="8" ry="7"/><ellipse cx="79" cy="115" rx="8" ry="7"/></g><ellipse fill="#f8d8af" cx="66" cy="87" rx="8" ry="6"/><path d="M59 80v2m14-2v2m-9 3h4" stroke-width="2.8" stroke-linecap="round"/></g>
+<path fill="#f9f3e7" stroke="#958572" d="M120 107H233L245 129H112Z"/><path stroke="#bfb7a5" stroke-width="4" stroke-dasharray="7 2" d="M124 112H232M121 118H235M118 124H238"/>
+<path fill="#54766d" d="M115 142Q148 133 172 141Q191 134 222 142L231 174H108Z"/><path fill="#fffaf0" d="M118 139Q148 131 172 139Q191 131 220 139L226 170Q194 165 172 172Q147 166 112 170Z"/><path stroke="#d0c8b6" d="M172 139V172"/><path stroke="#655440" stroke-width="3" stroke-linecap="round" d="M254 145L276 164"/>
+<path fill="none" stroke="#658477" stroke-width="4" d="M282 96Q281 78 300 65M282 96Q267 73 260 80"/><ellipse cx="295" cy="72" rx="6" ry="14" transform="rotate(45 295 72)" fill="#628270"/><ellipse cx="268" cy="80" rx="12" ry="6" transform="rotate(22 268 80)" fill="#89a388"/><path d="M265 92H300L295 116H270Z" fill="#b8714f"/>
+</symbol>
+<symbol id="grow" viewBox="0 0 24 24"><path d="M12 21V12Q2 12 3 4Q12 4 12 12Q12 5 21 5Q21 13 12 13M6 21H18"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 16L10 10L16 8L14 14Z"/></symbol>
+<symbol id="me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21Q5 15 12 15T20 21Z"/></symbol>
+</defs></svg>
+<header><div><small>NESTAI　/　1.1　　栖巢</small><h1>留一点地方给喜欢的事</h1></div><p>同一张书桌，三个时刻。试着点一点回访选项、换个办法，或改一条 Nobi 记得的小事。</p></header>
+<main>
+<section class="screen"><div class="bar">栖巢 <i>Grow</i></div>
+<h2>晚上好，小禾。</h2><span class="meta">书桌旁 · 上次试过的小改变</span>
+<div class="hero"><div class="pet" aria-hidden="true"><img src="../frontend/src/assets/nobi-body.png" alt=""><img src="../frontend/src/assets/nobi-tail.png" alt=""><img src="../frontend/src/assets/nobi-head.png" alt=""></div><svg class="scene" viewBox="0 0 320 174" role="img" aria-label="一张放着小熊、键盘和笔记本的书桌"><use href="#desk"/></svg></div>
+<article id="visit" aria-live="polite"><h3>上次写字时，桌面够放笔记本了吗？</h3><p class="meta">你试了把键盘往里推一点。</p><div class="row"><button class="pale" data-answer="yes">够了</button><button class="pale" data-answer="no">还差一点</button></div><button class="wide" data-answer="later">先不聊</button></article>
+<div class="bottom"><span class="meta">我的空间　 /　书桌旁</span></div><nav aria-label="Grow 页面示意"></nav></section>
+<section class="screen"><div class="bar">下一步 <i>Next</i></div>
+<div><span class="pill">今天可以试试</span></div>
+<article><svg class="scene" viewBox="0 0 320 174" aria-hidden="true"><use href="#desk"/></svg>
+<div aria-live="polite" style="padding-top:17px"><h3>给睡前的几行字留个位置</h3><p id="idea">小熊留在原处。我们只挪一下键盘。</p><div class="sep"></div><b class="highlight">先试这一件小事</b><p id="step">把键盘往里推一点，试试能不能摊开笔记本。</p><span class="meta" id="cost">约 5 分钟　·　不用花钱</span></div>
+</article><div class="bottom"><button class="cta" id="try">试试看</button><button class="wide" id="change">换个办法</button></div><nav aria-label="Next 页面示意"></nav></section>
+<section class="screen"><div class="bar">我的 <i>Me</i></div>
+<div class="row"><div><h2>Nobi 记得</h2><span class="meta">关于书桌旁的小事</span></div><img class="book" src="../frontend/public/nobi/letter-frames/frame-1.png" alt="写信的 Nobi"></div>
+<article><div class="memory"><span class="meta">想保留的东西</span><p id="fact" aria-live="polite">小熊要放在抬头能看见的地方。</p><div class="row"><span class="meta">你告诉我的</span><button class="text" id="edit">改一改</button></div></div><div class="memory"><span class="meta">你的日常</span><p>睡前喜欢在这里写几行字。</p></div><div class="memory"><span class="meta">试过的办法</span><p>键盘的线有点短，往里推不太方便。</p></div></article>
+<div class="bottom"><div class="note"><b class="serif">写给小禾</b><p>那就让键盘留在原处吧。下次，我们从笔记本的位置想想办法。</p></div></div><nav aria-label="Me 页面示意"></nav></section>
+</main>
+<footer>交互样稿　·　三个独立场景，底栏只示意当前位置。内容为虚构示例，刷新即复原，无数据上传。窄屏请向下滑动查看。</footer>
+<dialog id="editor"><form id="form"><h3>改一改这条记忆</h3><label>只在「书桌旁」使用<input id="pref" required maxlength="60"></label><div class="row"><button type="button" id="cancel">取消</button><button class="pale">保存</button></div></form></dialog>
+<script>
+const el=id=>document.getElementById(id)
+document.querySelectorAll('nav').forEach((nav,i)=>nav.innerHTML=['Grow','Next','Me'].map((n,j)=>'<span class="'+(i===j?'active':'')+'"><svg aria-hidden="true"><use href="#'+n.toLowerCase()+'"/></svg>'+n+'</span>').join(''))
+const replies={yes:'哪一点最有用？下次可以沿用。',no:'还差一点空间呀。要不要试试换个位置放笔记本？',later:'好，先放在这里。'}
+const start=el('visit').innerHTML
+el('visit').onclick=e=>{if(e.target.dataset.answer)el('visit').innerHTML='<p>'+replies[e.target.dataset.answer]+'</p><button id="reset">返回示例</button>';else if(e.target.id==='reset')el('visit').innerHTML=start}
+let other=false,trying=false
+function update(){el('try').textContent=trying?'正在试 · 先放一放':'试试看';el('change').hidden=trying;el('cost').textContent=trying?'已放进「正在试」':other?'约 2 分钟　·　不用花钱':'约 5 分钟　·　不用花钱'}
+el('try').onclick=()=>{trying=!trying;update()}
+el('change').onclick=()=>{other=!other;el('idea').textContent=other?'如果键盘不好挪，就让它留在原处。':'小熊留在原处。我们只挪一下键盘。';el('step').textContent=other?'把笔记本横过来放在桌沿，试写一行，看看手腕舒服吗？':'把键盘往里推一点，试试能不能摊开笔记本。';update()}
+el('edit').onclick=()=>{el('pref').value=el('fact').textContent;el('editor').showModal()}
+el('cancel').onclick=()=>el('editor').close()
+el('form').onsubmit=e=>{e.preventDefault();if(el('pref').value.trim()){el('fact').textContent=el('pref').value.trim();el('editor').close()}}
+</script></html>
