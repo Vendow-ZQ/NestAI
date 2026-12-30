@@ -1,65 +1,63 @@
-<img align="right" width="78" src="frontend/public/nobi/home-frames/frame-1.png" alt="Nobi, your space companion">
+<p align="right"><a href="README.md">简体中文</a>　·　<strong>English</strong></p>
 
-# NestAI
+![NestAI — Your Personal Space Agent · AI workspace preview](docs/workspace/nestai.jpg)
 
-[简体中文](README.md) · **English**　　[Download ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) · [Run locally](#run-locally)
+<h1 align="center">A space that adapts to your life.</h1>
 
-**A quick sketch takes ten minutes of tidying.**
+<p align="center">NestAI is your personal space agent. It sees your space through photos, learns your routines through conversation,<br>and draws on the changes you choose to remember when planning what comes next.</p>
 
-NestAI is a personal space assistant. Show Nobi a photo of your workstation, rental or a corner at home. Tell it how you use the space. Compare a few ways to make it work for you and start with one small change.
+<p align="center"><a href="https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip">Download NestAI</a>　 · 　<a href="#run-locally">Run locally</a>　 · 　<a href="#architecture">Architecture</a></p>
 
-| Studio desk · Original | Low · Organize parts | Standard · Sketching area | Full · New layout |
-| :---: | :---: | :---: | :---: |
-| ![A studio workstation shared by a computer and a physical model](docs/workspace/original.jpg) | ![AI preview with loose parts put away](docs/workspace/low.jpg) | ![AI preview with a lamp and drawing area on the left](docs/workspace/standard.jpg) | ![AI preview with a side panel, plants and shelving](docs/workspace/full.jpg) |
+<br>
 
-The first image is a real workstation. The next three are **AI previews** based on that photo. Which would you choose if you needed both your computer and your model within reach?
+## A photo shows the desk. It misses the day.
 
-**Try it offline.** [Download the ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip), extract it and open `docs/tour.html`. Drag the divider across the photo, switch budgets and see where each plan starts. No installation, account or API key required.
+In the morning, you revise drawings across two screens. In the afternoon, you build a model. By evening, you have an idea for a new structure and want to sketch it before it slips away. One desk has already done three jobs.
 
-## One desk, three ways to work
+**NestAI starts with a photo of your space.** Nobi uses the layout and objects in view to ask what you want to do, what gets in the way and what has to stay. Your answers shape the plans alongside the image.
 
-At this campus studio desk, mornings are for revising drawings on screen. Afternoons are for cutting model parts. By evening, a new idea needs sketching, but each switch means packing up the previous task.
+![Three views of NestAI showing photo upload, a conversation about work habits and the generated plan](docs/workspace/product-en.jpg)
 
-A photo shows the tools and parts crowding the keyboard. **Only you know that the model taking up all that room is the first thing you’ll reach for tomorrow.**
+<p align="center"><a href="docs/workspace/upload-en.jpg">Spatial analysis</a>　 · 　<a href="docs/workspace/chat-en.jpg">Lifestyle chat</a>　 · 　<a href="docs/workspace/result-en.jpg">Plan preview</a></p>
 
-## From a photo to a plan
+## Room for a single sheet of paper.
 
-| 01　Upload the desk photo | 02　Talk about work habits | 03　Generate and preview a plan |
-| :---: | :---: | :---: |
-| ![Workstation photo ready for analysis](docs/workspace/upload-en.jpg) | ![Choosing to sketch an idea in the lifestyle chat](docs/workspace/chat-en.jpg) | ![Standard plan with space for sketching](docs/workspace/result-en.jpg) |
+The designer at this workstation needs both screens and a half-built model within reach. What’s missing is a clear stretch of desk where a sketch can begin at any moment.
 
-*Current interface with local sample data. The conversation below illustrates the workstation scenario.*
+NestAI generates three plans at different budgets. Seeing each one against the original makes the trade-offs visible.
 
-Add a photo in **Grow**. Leave the desk as it is. Nobi asks about your routine before getting into constraints.
+<p align="center">
+  <img width="24%" src="docs/workspace/original.jpg" alt="Original studio workstation">
+  <img width="24%" src="docs/workspace/low.jpg" alt="Low budget preview with loose parts put away">
+  <img width="24%" src="docs/workspace/standard.jpg" alt="Standard preview with two screens and a lamp on the left">
+  <img width="24%" src="docs/workspace/full.jpg" alt="Full budget preview with a new layout">
+</p>
+<p align="center"><sub>Original photograph　 / 　Low　 / 　Standard　 / 　Full　 · 　The last three images are AI previews.</sub></p>
 
-| Nobi asks | Example answers |
-| --- | --- |
-| What would you like to do at a moment’s notice? | Sketch an idea while it’s fresh. |
-| What gets in the way? | There are so many parts on the desk that I can’t put down a sheet of A4 paper. |
-| Any limits? | I use both screens and need the half-built model close by. |
+The far-right plan opens up more surface area, but one screen disappears. **The third image keeps both screens and adds light on the left.** For this designer, being able to glance at a reference while sketching matters more than another shelf.
 
-**Why pick the middle option?** The low-budget plan clears loose parts. The standard plan adds a light and a drawing surface on the left while keeping both screens on the right. The full-budget preview opens up more space, but one screen disappears. For this person, the middle option fits best.
+The first change costs nothing. Slide the keyboard back, lay down a sheet of A4 paper and draw a few lines. You’ll know straight away if your elbow bumps the laptop.
 
-> **A first step from Nobi**
->
-> Slide the keyboard back a little. Put a sheet of paper on the left and sketch a few lines. Does your elbow bump the laptop?
+## What works today informs the next plan.
 
-**Come back after trying it.** Save a plan to Next and open its card for the full steps. Tap **Update progress** to say what worked. Add a photo, ask Nobi for a letter or save a preference for this desk, such as “Keep enough space on the left for a sheet of A4 paper.”
+A plan saved to **Next** stays available between sessions. Record what worked, add a new photo or ask Nobi for a letter reflecting on the change.
 
-In **Me**, review, edit or delete memories, limit a preference to this desk or pause memory altogether. Photos start private. Only posts you publish appear in the community feed.
+Confirm a preference like “Keep the left side clear for sketching” and NestAI can use it the next time you revisit this desk. A preference saved for this workspace stays here when you move on to another room.
 
-<details>
-<summary>Case study and demo credits</summary>
+**You control what Nobi remembers.** Review, edit or delete preferences in **Me**, or pause memory altogether. Photos are private by default. Only posts you publish appear in the community feed.
 
-The photo and three previews come from pages 29–30 of NestAI’s 2026 midterm design review. The work routine, answers and advice illustrate the product flow. The previews show design possibilities. A follow-up with the user would establish what changed in practice.
+<sub>Workspace photo and previews from pages 29–30 of the NestAI 2026 midterm design review. The routine and conversation illustrate the case. Screens show the current interface with sample data. AI previews represent design possibilities.</sub>
 
-</details>
+---
 
 ## Run locally
 
-### Try Next and Me first
+[Download the source](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) or clone the repository. The frontend uses Node.js and pnpm 9. The backend uses Python 3.11.
 
-Use Node.js and pnpm 9. These commands clone the project and start the frontend. If you extracted the ZIP, run just the last two commands from the project root. The built-in desk demo needs no email, database or model key.
+<details>
+<summary><strong>Installation</strong>　Frontend, backend and model configuration</summary>
+
+If you extracted the ZIP, run the last two commands from the project root to start the frontend.
 
 ```bash
 git clone https://github.com/Vendow-ZQ/NestAI.git
@@ -86,6 +84,10 @@ Open [local sign-in](http://127.0.0.1:5197/login) and select **Skip email · Try
 
 Live vision, planning, image generation and letters require compatible model services. Use the [environment template](backend/.env.example) to configure provider URLs, keys and model names in `backend/.env`, then restart the backend. External providers receive the photos or text needed for the requested task.
 
+Open `docs/tour.html` to compare workstation previews offline without running a server.
+
+</details>
+
 ## Architecture
 
 ```mermaid
@@ -104,6 +106,9 @@ flowchart TD
 - **Model workflows** — The [vision service](backend/app/services/vision_service.py) analyzes photos with P001. [LangGraph](backend/app/workflows/nestai_graph.py) coordinates planning (P002), image prompts (P003) and letters (P004). The [prompt files](prompts) describe each stage’s inputs and outputs.
 - **Memory and storage** — The [memory service](backend/app/services/memory_service.py) selects confirmed notes for the current user and space. Pausing memory keeps these notes out of prompts. The [storage service](backend/app/services/storage_service.py) handles originals and generated images.
 
+<details>
+<summary>Build, test and deploy</summary>
+
 ### Development checks
 
 Run from the repository root after installing the dependencies above.
@@ -121,5 +126,7 @@ python -m pytest -q test_regressions.py
 The [Vercel frontend](vercel.json) uses `VITE_API_BASE_URL` to reach FastAPI on [Render](render.yaml). Supabase provides email authentication, Postgres and private image storage. Keep service role and model keys on the backend.
 
 Review the [account and image migration guide](docs/Account_upgrade.md) and [deployment guide](docs/Vercel_Render_Supabase_SOP.md) before deploying. Configure SMTP for users outside the team and verify the live model workflow before public release.
+
+</details>
 
 [Product requirements](docs/NestAI_PRD_v1.1.md) · [Interactive design source](docs/NestAI_v1.1_preview.html) · [Local API docs](http://127.0.0.1:8000/docs)

@@ -1,65 +1,63 @@
-<img align="right" width="78" src="frontend/public/nobi/home-frames/frame-1.png" alt="Nobi，栖巢的空间小助手">
+<p align="right"><strong>简体中文</strong>　·　<a href="README.en.md">English</a></p>
 
-# 栖巢 NestAI
+![栖巢 NestAI — Your Personal Space Agent · 工位 AI 预览](docs/workspace/nestai.jpg)
 
-**简体中文** · [English](README.en.md)　　[下载项目 ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) · [本地运行](#本地运行)
+<h1 align="center">让空间适应你的生活。</h1>
 
-**想画张草图，先得收拾十分钟。**
+<p align="center">NestAI 是你的个人空间智能体。它从照片里读懂空间，在对话中了解你的日常，<br>再用你亲自试过、愿意保留的经验，为下一次改变提供建议。</p>
 
-栖巢是一款个人空间助手。拍下你的工位、出租屋或家里的一个角落，告诉 Nobi 你平时怎么用它。它会根据照片和你的习惯给出几种改法，陪你从一件小事开始。
+<p align="center"><a href="https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip">下载 NestAI</a>　 · 　<a href="#本地运行">本地运行</a>　 · 　<a href="#技术架构">技术架构</a></p>
 
-| 工位实拍 · 改造前 | 低预算 · 归拢零件 | 标准预算 · 留出画图区 | 预算充足 · 重新分区 |
-| :---: | :---: | :---: | :---: |
-| ![电脑和模型共用的工作室工位](docs/workspace/original.jpg) | ![AI 预览，收起桌面零件](docs/workspace/low.jpg) | ![AI 预览，左侧增加画图区和照明](docs/workspace/standard.jpg) | ![AI 预览，增加侧板、绿植和分层收纳](docs/workspace/full.jpg) |
+<br>
 
-左边是工位实拍，右边是基于同一张照片的三档 **AI 改造预览**。如果电脑和模型都得留在手边，你会选哪一种？
+## 照片里看得见一张桌子。看不见你的一天。
 
-**想亲手试试？** [下载 ZIP](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip)，解压后双击 `docs/tour.html`。拖动白线对比原图，切换预算，看看每个方案从哪一步开始。离线案例无需安装、登录或密钥。
+上午在双屏上改图，下午做模型，傍晚有了新的结构想法，想立刻画下来。桌子还是那张桌子，工作方式已经换了三次。
 
-## 一张桌子，三种用法
+**NestAI 从一张真实照片开始。** Nobi 会结合画面里的布局和物品，问你想在这里做什么、哪里不顺手，以及什么必须留下。答案会和照片一起，成为生成方案的依据。
 
-这张桌子来自校园工作室。上午对着屏幕改图，下午切材料做模型，到了晚上，想把刚想到的结构画下来。每次换件事做，都得先给上一件事收尾。
+![从上传工位照片、讨论工作习惯到生成空间方案的三个界面](docs/workspace/product-zh.jpg)
 
-照片里能看见挤在一起的电脑、工具和零件。**只有你知道，那个看起来最占地方的模型，明天一早还要接着做。**
+<p align="center"><a href="docs/workspace/upload-zh.jpg">空间识别</a>　 · 　<a href="docs/workspace/chat-zh.jpg">生活方式对话</a>　 · 　<a href="docs/workspace/result-zh.jpg">方案预览</a></p>
 
-## 从上传照片到选定方案
+## 给灵感留一张 A4 纸的位置。
 
-| 01　上传工位实拍 | 02　聊聊工作习惯 | 03　生成方案，预览变化 |
-| :---: | :---: | :---: |
-| ![上传工位照片，准备分析](docs/workspace/upload-zh.jpg) | ![生活方式问答，选择随手画张草图](docs/workspace/chat-zh.jpg) | ![标准预算方案，给草图留一块桌面](docs/workspace/result-zh.jpg) |
+这个工位的主人需要两块屏幕，也要随时接着做手边的模型。真正缺的，是一个想画就能画的地方。
 
-*当前版本界面，使用本地示例数据复现工位案例。以下问答为情境示例。*
+NestAI 为同一空间生成三档预算方案。对照原图，取舍就变得具体了。
 
-从 **Grow** 添加照片，不用特意收拾。Nobi 会先了解你的日常，再问有哪些限制。
+<p align="center">
+  <img width="24%" src="docs/workspace/original.jpg" alt="工作室工位实拍">
+  <img width="24%" src="docs/workspace/low.jpg" alt="低预算预览，归拢零件">
+  <img width="24%" src="docs/workspace/standard.jpg" alt="标准预算预览，保留双屏并增加左侧照明">
+  <img width="24%" src="docs/workspace/full.jpg" alt="高预算预览，重新分区">
+</p>
+<p align="center"><sub>从左至右　工位实拍　 / 　低预算　 / 　标准预算　 / 　预算充足　 · 　后三张为 AI 预览</sub></p>
 
-| Nobi 问 | 示例回答 |
-| --- | --- |
-| 在这张桌上，你最想随时做什么？ | 有想法时，能随手画张草图。 |
-| 现在有什么不方便？ | 桌上全是零件，连一张 A4 纸都摊不开。 |
-| 有哪些限制？ | 两块屏幕都要用，做到一半的模型也得放在手边。 |
+最右边的方案腾出了更多桌面，却少了一块屏幕。**第三张保留了双屏，也给左手边补了一盏灯。** 对这个人来说，能一边看参考图、一边画草图，比多一排收纳更有价值。
 
-**为什么选中间这档？** 低预算方案收起了散件。标准预算方案还给左侧补了灯，留出画板的位置，右侧两块屏幕依然能用。预算充足的预览里，桌面更宽敞了，却少了一块屏幕。对这个工位的主人来说，第二种更合适。
+在添置任何东西之前，先把键盘往里推一点，铺一张纸，试着画几笔。手肘是否碰到电脑，坐下来就知道了。
 
-> **Nobi 的第一步**
->
-> 先把键盘往里推一点，在左边铺张纸，画两笔。手肘会碰到电脑吗？
+## 一次改动，成为下一次建议的起点。
 
-**试过之后再回来。** 把方案留到 Next，打开卡片就能看到完整步骤。点「更新进度」说说哪里顺手，哪里还得调。你可以补一张照片、请 Nobi 写封回信，或让它记住「这张桌子左边要能随时摊开一张 A4 纸」。
+保存在 **Next** 的方案可以随时继续。试过之后，记录哪一步有效，附上新照片，或收一封 Nobi 根据反馈写来的信。
 
-在 **Me** 里可以查看、修改或删除记忆，也可以暂停使用。偏好可以只适用于这个工位。个人照片默认私有，主动发布后才会进入社区。
+当你确认「这张桌子的左侧要留给手绘」，这条偏好就可以参与下一次工位规划。换到另一个房间，它仍然只属于这张桌子。
 
-<details>
-<summary>案例来源与演示范围</summary>
+**记忆由你决定。** 在 **Me** 中可以查看、修改、删除偏好，或暂停使用记忆。照片默认私有，只有主动发布的内容才会进入社区。
 
-工位实拍与三档预览取自 NestAI 2026 年中期设计汇报第 29–30 页。工作情境、问答和具体建议为讲解产品流程而编写。预览用于比较设计方向，实际效果需要使用者反馈确认。
+<sub>工位实拍及预览来自 NestAI 2026 年中期设计汇报第 29–30 页。工作情境和对话为案例演绎，当前界面使用本地示例数据。AI 预览仅供比较设计方向。</sub>
 
-</details>
+---
 
 ## 本地运行
 
-### 先试 Next 和 Me
+[下载源码](https://github.com/Vendow-ZQ/NestAI/archive/refs/heads/main.zip) 或克隆仓库。运行前端需 Node.js 和 pnpm 9，后端使用 Python 3.11。
 
-使用 Node.js 和 pnpm 9。以下命令从 GitHub 克隆项目并启动前端。若已经解压 ZIP，直接在解压后的项目根目录运行最后两行。内置书桌样例无需邮箱、数据库或模型密钥。
+<details>
+<summary><strong>安装与启动</strong>　前端、后端与模型配置</summary>
+
+已解压源码时，从项目根目录执行最后两行即可启动前端。
 
 ```bash
 git clone https://github.com/Vendow-ZQ/NestAI.git
@@ -86,6 +84,10 @@ python local.py
 
 真实视觉分析、方案生成、出图和回信需要相应的模型服务。参照 [环境变量模板](backend/.env.example) 配置 `backend/.env`，核对服务地址、密钥及模型名称，重启后端。使用外部模型时，相关照片或文字会发送给所选服务。
 
+离线工位对比可直接打开 `docs/tour.html`，无需启动服务。
+
+</details>
+
 ## 技术架构
 
 ```mermaid
@@ -104,6 +106,9 @@ flowchart TD
 - **模型工作流**　[视觉服务](backend/app/services/vision_service.py) 通过 P001 分析照片。[LangGraph](backend/app/workflows/nestai_graph.py) 编排 P002 方案、P003 图像提示词和 P004 回信。可在 [prompts](prompts) 查看各阶段的输入输出约定。
 - **记忆与数据**　[记忆服务](backend/app/services/memory_service.py) 按用户和空间筛选已确认的偏好。暂停使用时不将这些偏好加入提示词。[存储服务](backend/app/services/storage_service.py) 负责原图与生成图的读写。
 
+<details>
+<summary>构建、测试与部署</summary>
+
 ### 开发检查
 
 在项目根目录运行，需先安装上面的前后端依赖。
@@ -121,5 +126,7 @@ python -m pytest -q test_regressions.py
 前端通过 [Vercel](vercel.json) 部署，`VITE_API_BASE_URL` 指向 [Render](render.yaml) 上的 FastAPI。Supabase 提供邮箱登录、Postgres 和私有图片存储。服务角色密钥和模型密钥只放在后端。
 
 部署前请阅读[账号与图片迁移](docs/Account_upgrade.md)和[部署手册](docs/Vercel_Render_Supabase_SOP.md)。对外开放前需配置可向普通用户发码的 SMTP，并验证真实模型链路。
+
+</details>
 
 [产品需求](docs/NestAI_PRD_v1.1.md) · [交互设计稿源码](docs/NestAI_v1.1_preview.html) · [本地 API 文档](http://127.0.0.1:8000/docs)
