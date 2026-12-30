@@ -32,3 +32,9 @@ python migrate_images.py --apply-reviewed "$HOME/nestai-review.json"
 - POST /api/sessions/{id}/generate-images 返回任务 ID。GET /api/sessions/{id}/jobs/{jobId} 返回执行状态。结果页可从会话恢复出图任务。
 - 后台执行使用 FastAPI 进程内工作线程和独立数据库连接。进程退出会中止执行。超过 15 分钟的任务会在查询或重试时标为失败，用户可重新提交。过期任务不能覆盖重试结果。没有独立队列或自动重放。
 - OTP 登录返回 12 小时有效的会话令牌。前端存于 sessionStorage，退出时服务端撤销令牌。认证信息不放进图片 URL。
+
+## Render 预览隔离
+
+Render PR 预览会继承基础服务的环境变量。仅对已审核的仓库内分支启用手动预览。IS_PULL_REQUEST=true 时使用 RENDER_SERVICE_ID 生成专属 PostgreSQL schema 和 Storage 对象前缀。缺失有效的服务 ID 或未连接 PostgreSQL 时启动失败。预览与生产共用 Supabase Auth 和模型额度，使用测试邮箱和非私人样图。预览停止后单独核对测试数据的保留与清理。
+
+开始联调前检查预览地址的 /health 返回 preview=true，并确保前端 VITE_API_BASE_URL 指向该预览地址。生产地址的健康接口只表示进程响应，不能替代验证码、图片、模型调用和回信的验证。

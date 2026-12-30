@@ -67,7 +67,11 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health_check():
-        return {"status": "healthy", "timestamp": datetime.datetime.utcnow().isoformat()}
+        return {
+            "status": "healthy",
+            "timestamp": datetime.datetime.utcnow().isoformat(),
+            "preview": bool(settings.preview_namespace),
+        }
 
     return app
 

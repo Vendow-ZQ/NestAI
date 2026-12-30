@@ -235,3 +235,18 @@ def test_expired_job_and_session(ctx):
         db.query(m.LoginSession).filter_by(user_id=x.uid).update({"expires_at":old})
         db.commit()
     assert x.c.get(x.url, headers=x.a).status_code == 401
+
+
+def test_preview_namespace(monkeypatch):
+    from app.core.config import Settings
+    from app.services.storage_service import StorageService
+    settings = Settings(_env_file=None, is_pull_request=True, render_service_id="srv-abc123",
+                        supabase_url="https://example.invalid", supabase_storage_bucket="test")
+    storage = StorageService()
+    monkeypatch.setattr(storage, "settings", settings)
+    assert storage._supabase_object_endpoint("a.png").endswith("/test/nestai_preview_abc123/a.png")
+    settings.render_service_id = ""
+    with pytest.raises(ValueError):
+        storage._supabase_object_endpoint("a.png")
+    settings.is_pull_request = False
+    assert storage._supabase_object_endpoint("a.png").endswith("/test/a.png")

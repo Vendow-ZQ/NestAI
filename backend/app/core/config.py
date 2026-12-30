@@ -31,6 +31,20 @@ class LLMConfig(BaseSettings):
 class Settings(BaseSettings):
     """应用配置"""
     app_env: str = "development"
+    is_pull_request: bool = False
+    render_service_id: str = ""
+
+    @property
+    def preview_namespace(self) -> str | None:
+        # Render previews inherit production connection details. Never fall back
+        # to the production schema when the preview identity is missing.
+        if not self.is_pull_request:
+            return None
+        import re
+        if not re.fullmatch(r"srv-[a-z0-9]{1,40}", self.render_service_id):
+            raise ValueError("Render preview requires a valid service ID")
+        return "nestai_preview_" + self.render_service_id[4:]
+
     app_port: int = 8000
     app_host: str = "0.0.0.0"
     database_url: str = "sqlite:///./nestai.db"

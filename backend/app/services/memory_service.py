@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 import re
 from sqlalchemy import Column, Integer, String, Text, DateTime, create_engine
+from sqlalchemy import MetaData
+from sqlalchemy.schema import CreateSchema
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import get_settings
@@ -17,7 +19,7 @@ from app.core.levels import DEFAULT_LEVEL, normalize_level
 import json
 
 settings = get_settings()
-Base = declarative_base()
+Base = declarative_base(metadata=MetaData(schema=settings.preview_namespace))
 
 
 def _normalize_database_url(url: str) -> str:
@@ -520,6 +522,10 @@ class MemoryService:
 def init_db():
     """初始化数据库表"""
     with engine.begin() as conn:
+        if Base.metadata.schema:
+            if conn.dialect.name != "postgresql":
+                raise RuntimeError("Preview requires an isolated PostgreSQL schema")
+            conn.execute(CreateSchema(Base.metadata.schema, if_not_exists=True))
         Base.metadata.create_all(bind=conn)
         if conn.dialect.name == "postgresql":
             # Only the backend table owner should access application records.
